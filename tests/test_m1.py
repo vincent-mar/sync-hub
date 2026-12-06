@@ -3,7 +3,6 @@ import json
 import os
 from pathlib import Path
 import shutil
-import sys
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -175,6 +174,23 @@ class CopyIntegrationTest(unittest.TestCase):
         self.assertEqual(result["state"], "succeeded")
         self.assertIsNone(result["progress"])
         self.assertEqual(json.loads(self.state.log_path(result["id"]).read_text())["code"], "no_changes")
+
+    def test_check_distinguishes_both_sides_and_preserves_contents(self):
+        (self.source / "独有\n资料").write_text("left")
+        (self.target / "target-only").write_text("right")
+        (self.source / "differ").write_text("111")
+        (self.target / "differ").write_text("222")
+        for directory in (self.source, self.target):
+            (directory / "same").write_text("matching")
+        observed = self.engine.compare("source", "target")
+        self.assertEqual("succeeded", observed["state"], observed)
+        self.assertEqual(1, observed["exit_code"])
+        self.assertEqual({
+            "only_source": ["独有\n资料"], "only_target": ["target-only"],
+            "different": ["differ"], "same": 1,
+        }, observed["comparison"])
+        self.assertEqual("222", (self.target / "differ").read_text())
+        self.assertFalse((self.target / "独有\n资料").exists())
 
     def test_cli_writes_no_app_state_inside_registered_directory(self):
         proposed = self.source / "disallowed"

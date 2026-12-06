@@ -49,7 +49,7 @@ class Jobs:
 
         try:
             data = execute(emit, job["stop"].is_set)
-            state = data.get("state", "succeeded") if job["action"] == "run" else "succeeded"
+            state = data.get("state", "succeeded") if job["action"] in {"run", "compare"} else "succeeded"
             final = {"state": state, "data": data, "code": data.get("code")}
         except Blocked as exc:
             final = {"state": "failed", "code": exc.code}
@@ -79,7 +79,7 @@ class Jobs:
     def stop(self, id):
         with self.lock:
             job = self.jobs.get(id)
-            if job is None or job["action"] != "run":
+            if job is None or job["action"] not in {"run", "compare"}:
                 raise Blocked("unknown_id")
             job["stop"].set()
 

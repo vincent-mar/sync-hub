@@ -56,18 +56,24 @@ class Rclone:
             raise Blocked("rclone_version")
 
     def command(self, source, work, *, dry_run):
-        args = [
-            self.binary, "copy", source, str(work / "stage"),
-            "--config", str(work / "empty.conf"), "--cache-dir", str(work / "cache"),
-            "--files-from0", str(work / "manifest"), "--no-traverse",
-            "--no-unicode-normalization", "--use-json-log", "--log-level", "INFO",
-            "--stats-log-level", "INFO", "--stats", "1s", "--retries", "1",
-        ]
+        args = [self.binary, "copy", source, str(work / "stage"), "--no-traverse", *self.options(work)]
         if dry_run:
             args.append("--dry-run")
         return args
 
-    def copy(self, args, work, emit):
+    def compare_command(self, source, target, work):
+        return [self.binary, "check", source, target, "--one-way", "--no-traverse", *self.options(work)]
+
+    @staticmethod
+    def options(work):
+        return [
+            "--config", str(work / "empty.conf"), "--cache-dir", str(work / "cache"),
+            "--files-from0", str(work / "manifest"), "--no-unicode-normalization",
+            "--use-json-log", "--log-level", "INFO", "--stats-log-level", "INFO", "--stats", "1s",
+            "--retries", "1",
+        ]
+
+    def execute(self, args, work, emit):
         progress = {key: None for key in STAT_FIELDS}
         skipped = {}
         process = subprocess.Popen(

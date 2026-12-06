@@ -1,5 +1,5 @@
 {
-  "usage": "Sync Hub M1 · 本机复制\n用法：python -m synchub [--state 目录] [--language system|en|zh-CN] 操作\n\n  preset-set 名称 路径    保存已存在的本机目录\n  presets                 列出预设路径\n  check 源 目标           检查预设路径和访问权限\n  preview 源 目标         生成预览，可选 --exclude 规则\n  run 计划ID              执行一次当前计划\n  runs                    列出运行记录\n  logs ID                 查看预览或执行事件\n\n体验 M1 时请使用独立测试目录。",
+  "usage": "Sync Hub M1 · 本机复制\n用法：python -m synchub [--state 目录] [--language system|en|zh-CN] 操作\n\n  preset-set 名称 路径    保存已存在的本机目录\n  presets                 列出预设路径\n  check 源 目标           检查预设路径和访问权限\n  compare 源 目标         只读比较两端差异\n  preview 源 目标         生成预览，可选 --exclude 规则\n  run 计划ID              执行一次当前计划\n  runs                    列出运行记录\n  logs ID                 查看预览或执行事件\n\n体验 M1 时请使用独立测试目录。",
   "busy": "另一个 Sync Hub 操作正在使用此工作区。",
   "cancelled": "操作已取消。",
   "changed_file": "检查期间文件已变化，请重新预览。",
@@ -42,5 +42,7 @@
   "invalid_origin": "请求并非来自当前本机界面。",
   "session_required": "请从启动器重新打开 Sync Hub 并建立会话。",
   "csrf_required": "请刷新本机界面后再修改。",
-  "request_conflict": "此请求 ID 已用于其他操作。"
+  "request_conflict": "此请求 ID 已用于其他操作。",
+  "check_mismatch": "Rclone 的比较结果与检查到的文件不一致。",
+  "comparison_ready": "只读差异检查已完成。"
 }

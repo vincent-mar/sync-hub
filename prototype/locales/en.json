@@ -200,5 +200,9 @@
   "remainingTime": "Remaining time",
   "errorCount": "Errors",
   "bytesPerSecond": "B/s",
-  "seconds": "sec"
+  "seconds": "sec",
+  "onlySource": "Only in source",
+  "onlyTarget": "Only in destination",
+  "differentFiles": "Different contents",
+  "equalFiles": "Identical files"
 }

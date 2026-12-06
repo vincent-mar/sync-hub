@@ -35,7 +35,7 @@ def parser():
     register.add_argument("path", type=Path)
     for action in "presets", "runs":
         commands.add_parser(action, add_help=False)
-    for action in "check", "preview":
+    for action in "check", "compare", "preview":
         command = commands.add_parser(action, add_help=False)
         command.add_argument("source")
         command.add_argument("target")
@@ -85,8 +85,12 @@ def perform(args, strings):
     if args.action == "preview":
         result = engine.preview(args.source, args.target, args.exclude)
         return result, 0 if result["can_run"] else 2
-    if args.action == "run":
-        run = engine.run(args.id, on_event=lambda event: show_event(event, strings))
+    if args.action in {"run", "compare"}:
+        def emit(event):
+            show_event(event, strings)
+
+        run = (engine.run(args.id, on_event=emit) if args.action == "run"
+               else engine.compare(args.source, args.target, on_event=emit))
         if run["code"]:
             run = {**run, "message": strings[run["code"]]}
         return run, {"succeeded": 0, "cancelled": 130}.get(run["state"], 2)

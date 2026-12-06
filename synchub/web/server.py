@@ -8,7 +8,7 @@ import secrets
 import time
 from typing import Annotated, Literal
 
-from fastapi import FastAPI, Query, Request
+from fastapi import FastAPI, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, ConfigDict, StringConstraints
@@ -228,6 +228,19 @@ def create_app(state, *, port, ticket, browse_root):
             return plan
 
         return jobs.start("preview", id, work)
+
+    @app.post("/api/v1/tasks/{id}/compare")
+    def compare(id: str, body: RevisionInput):
+        task = current_task(id, body.revision)
+
+        def work(emit, stop):
+            comparison = Engine(state).compare(
+                task["source"], task["target"], on_event=emit, stop_requested=stop,
+            )
+            store.attach_comparison(id, comparison["plan_id"])
+            return comparison
+
+        return jobs.start("compare", id, work)
 
     @app.post("/api/v1/tasks/{id}/run")
     def run(id: str, body: RunInput):

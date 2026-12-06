@@ -200,5 +200,9 @@
   "remainingTime": "剩余时间",
   "errorCount": "错误数",
   "bytesPerSecond": "字节/秒",
-  "seconds": "秒"
+  "seconds": "秒",
+  "onlySource": "仅在源目录",
+  "onlyTarget": "仅在目标目录",
+  "differentFiles": "内容不同",
+  "equalFiles": "相同文件"
 }

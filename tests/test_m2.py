@@ -122,6 +122,20 @@ class WebTest(unittest.TestCase):
         self.assertTrue(any(event["type"] == "published" for event in logs))
 
     @unittest.skipUnless(shutil.which("rclone"), "Requires Rclone.")
+    def test_check_job_does_not_replace_copy_preview(self):
+        task = self.setup_task()
+        base = f"tasks/{task['id']}"
+        (self.target / "target-only").write_text("retained")
+        preview = self.write(f"{base}/preview", {"revision": 1})
+        self.wait_job(preview["id"])
+        old_plan = self.client.get("/api/v1/bootstrap").json()["tasks"][0]["preview_id"]
+        started = self.write(f"{base}/compare", {"revision": 1})
+        report = self.wait_job(started["id"])
+        self.assertEqual(["target-only"], report["data"]["comparison"]["only_target"])
+        self.assertEqual(old_plan, self.client.get("/api/v1/bootstrap").json()["tasks"][0]["preview_id"])
+        self.assertEqual(task["id"], self.client.get("/api/v1/runs").json()[0]["task_id"])
+
+    @unittest.skipUnless(shutil.which("rclone"), "Requires Rclone.")
     def test_edit_discards_previous_plan(self):
         task = self.setup_task()
         base = f"tasks/{task['id']}"

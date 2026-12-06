@@ -1,5 +1,5 @@
 {
-  "usage": "Sync Hub M1 · Local Copy\nUsage: python -m synchub [--state DIRECTORY] [--language system|en|zh-CN] ACTION\n\n  preset-set NAME PATH    Save an existing local directory\n  presets                 List saved paths\n  check SOURCE TARGET     Verify saved paths and access\n  preview SOURCE TARGET   Generate a dry run (optional --exclude PATTERN)\n  run PLAN_ID             Execute one current plan\n  runs                    List execution records\n  logs ID                 Read dry-run or execution events\n\nUse isolated test directories while evaluating M1.",
+  "usage": "Sync Hub M1 · Local Copy\nUsage: python -m synchub [--state DIRECTORY] [--language system|en|zh-CN] ACTION\n\n  preset-set NAME PATH    Save an existing local directory\n  presets                 List saved paths\n  check SOURCE TARGET     Verify saved paths and access\n  compare SOURCE TARGET   Compare both directories without writes\n  preview SOURCE TARGET   Generate a dry run (optional --exclude PATTERN)\n  run PLAN_ID             Execute one current plan\n  runs                    List execution records\n  logs ID                 Read dry-run or execution events\n\nUse isolated test directories while evaluating M1.",
   "busy": "Another Sync Hub operation owns this workspace.",
   "cancelled": "The operation was cancelled.",
   "changed_file": "A file changed during inspection. Generate a new preview.",
@@ -42,5 +42,7 @@
   "invalid_origin": "The request is not from this local interface.",
   "session_required": "Reopen Sync Hub from the launcher to start a session.",
   "csrf_required": "Refresh the local interface before making changes.",
-  "request_conflict": "This request ID was already used for another operation."
+  "request_conflict": "This request ID was already used for another operation.",
+  "check_mismatch": "The Rclone comparison disagreed with the inspected files.",
+  "comparison_ready": "Read-only comparison complete."
 }

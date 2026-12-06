@@ -100,6 +100,10 @@ class TaskStore:
                 db.execute("INSERT INTO local_task_plans VALUES (?, ?)", (plan["id"], task["id"]))
                 db.execute("UPDATE local_tasks SET preview_id = ? WHERE id = ?", (plan["id"], task["id"]))
 
+    def attach_comparison(self, task_id, plan_id):
+        with self.state.connect() as db:
+            db.execute("INSERT INTO local_task_plans VALUES (?, ?)", (plan_id, task_id))
+
     def runs(self):
         with self.state.connect() as db:
             tasks = {plan: (id, name) for plan, id, name in db.execute("""

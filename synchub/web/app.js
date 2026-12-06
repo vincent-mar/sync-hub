@@ -133,7 +133,7 @@ function directoryPage() {
 function logsPage(title) {
   const rows = historyData.map((run) => `<article class="simple-row"><div>
     <h3>${html(run.task_name ?? run.id)}</h3><p>${formatDate(run.started)} · ${badge(run.state)}</p></div>
-    ${button("logs", "viewLogs", run.id)}</article>`).join("");
+    ${run.comparison ? button("comparison-result", "check", run.id) : button("logs", "viewLogs", run.id)}</article>`).join("");
   return `${head(title)}${panel("recentRuns", rows || `<p class="section-desc">${t("emptyLogs")}</p>`)}`;
 }
 
@@ -210,7 +210,8 @@ function details(task) {
         <span>${html(pathOf(task.target))}</span><small>${t("dropTarget")}</small></button>
     </div><p class="section-desc">${t("dragHint")}</p>
     </div><div class="dialog-actions">
-      ${button("check", "checkConnection", task.id)}${button("drag-preview", "preview", task.id, "primary")}
+      ${button("check", "checkConnection", task.id)}${button("compare", "check", task.id)}
+      ${button("drag-preview", "preview", task.id, "primary")}
       ${button("edit", "edit", task.id)}${button("duplicate", "duplicate", task.id)}
       ${button("delete-review", "remove", task.id, "danger")}</div>`, task.name);
 }
@@ -244,6 +245,19 @@ function resultPlan(task, plan) {
       : ""}</div>`, task.name);
 }
 
+function comparisonDetails(run, taskName) {
+  const summary = run.comparison;
+  const groups = [
+    ["onlySource", summary.only_source],
+    ["onlyTarget", summary.only_target],
+    ["differentFiles", summary.different],
+  ];
+  const list = groups.map(([label, files]) => `<h3>${t(label)} · ${files.length}</h3>${files.length
+    ? `<ul>${files.map((file) => `<li>${html(file)}</li>`).join("")}</ul>` : ""}`).join("");
+  show("check", `<p>${t("equalFiles")} · ${summary.same}</p>${list}
+    <div class="dialog-actions">${button("logs", "viewLogs", run.id)}${button("close", "close")}</div>`, taskName);
+}
+
 function eventText(event) {
   if (event.type === "rclone") return event.text;
   if (event.type === "published") return `${t("published")} ${event.count} · ${event.path}`;
@@ -270,7 +284,8 @@ function operationText(job) {
     <div class="dialog-actions">${button("stop", "stop", job.id, "danger")}</div>`;
 }
 
-async function watch(id, task, isRun) {
+async function watch(id, task, action) {
+  const isRun = action !== "preview";
   activeJob = id;
   let after = 0;
   const events = [];
@@ -284,7 +299,9 @@ async function watch(id, task, isRun) {
         await reload();
         if (job.code && job.state !== "cancelled") notify(job.code);
         if (dialog.open && dialog.dataset.job === id) {
-          if (isRun) {
+          if (action === "compare" && job.data?.comparison) {
+            comparisonDetails(job.data, task.name);
+          } else if (isRun) {
             const run = job.data;
             show("liveExecution", `<p>${badge(job.state)} ${job.code ? t(job.code) : ""}</p>
               ${run?.published == null ? "" : `<p>${t("published")} · ${run.published}</p>`}
@@ -316,9 +333,9 @@ async function startJob(action, task, planId) {
   const { id } = await api(`tasks/${task.id}/${action}`, "POST", body);
   data.active = { id, action, task: task.id };
   render();
-  show(action === "run" ? "liveExecution" : "preview", `<div id="job-progress"><p>${t("working")}</p></div>`, task.name);
+  show(action === "preview" ? "preview" : "liveExecution", `<div id="job-progress"><p>${t("working")}</p></div>`, task.name);
   dialog.dataset.job = id;
-  await watch(id, task, action === "run");
+  await watch(id, task, action);
 }
 
 function dragPreview(id) {
@@ -363,14 +380,15 @@ document.addEventListener("click", async (event) => {
       case "duplicate": taskForm(task, true); break;
       case "drag-preview": dragPreview(id); break;
       case "preview": await startJob("preview", task); break;
+      case "compare": await startJob("compare", task); break;
       case "run": await startJob("run", task, control.dataset.plan); break;
       case "resume": {
         const job = data.active;
         if (!job || activeJob) break;
-        show(job.action === "run" ? "liveExecution" : "preview",
+        show(job.action === "preview" ? "preview" : "liveExecution",
           `<div id="job-progress"><p>${t("working")}</p></div>`, task.name);
         dialog.dataset.job = job.id;
-        await watch(job.id, task, job.action === "run");
+        await watch(job.id, task, job.action);
         break;
       }
       case "stop": await api(`jobs/${id}/stop`, "POST", {}); break;
@@ -382,6 +400,11 @@ document.addEventListener("click", async (event) => {
         await navigator.clipboard.writeText(id);
         notify("commandCopied");
         break;
+      case "comparison-result": {
+        const result = historyData.find((item) => item.id === id);
+        if (result?.comparison) comparisonDetails(result, result.task_name ?? "");
+        break;
+      }
       case "logs": {
         const { events } = await api(`logs/${id}`);
         show("logs", `<pre><code>${html(events.map(eventText).join("\n") || t("emptyLogs"))}</code></pre>`);

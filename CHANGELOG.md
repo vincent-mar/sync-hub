@@ -1,5 +1,10 @@
 # Changelog / 变更记录
 
+## M3 read-only Check · 2026-12-07
+
+- Added read-only local comparison for saved paths, backed by Rclone checks and verified snapshots.
+- Exposed source-only, destination-only, different and identical files in the browser and CLI.
+
 ## M2 · 2026-12-07
 
 - Connected the bilingual loopback UI to the local Copy engine.

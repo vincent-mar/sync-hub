@@ -51,4 +51,6 @@ python3.11 -m synchub.web --state "$trial/app" --browse-root "$trial"
 3. Select **Run Copy** after reviewing the plan. Stop from the execution dialog or inspect the result in **Logs**. A task that is still running can be reopened from the task list.
 4. Set language and appearance in **Settings**. Tasks and preferences persist when the service restarts.
 
+In task **Details**, choose **Check** to compare both saved paths without writing to either folder. Findings are accessible from Logs. The CLI equivalent is `compare source target`.
+
 The current browser interface performs manual, local, add-only Copy. Presets and history remain in the application's private data directory.
