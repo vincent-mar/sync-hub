@@ -122,8 +122,11 @@ def build_app(root, args):
     binaries.extend(file for file in runtime.rglob("*") if file.suffix in {".so", ".dylib"} and file.is_file())
     minimum = max((binary_arch(binary, args.arch) for binary in binaries), default=(13, 0))
     write_plist(contents, args.version, minimum)
-    for binary in binaries:
-        command("codesign", "--force", "--sign", "-", binary, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    # Signing the outer bundle signs its main executable and seals the Resources.
+    for binary in binaries[1:]:
+        signed = subprocess.run(["codesign", "--force", "--sign", "-", str(binary)], text=True, capture_output=True)
+        if signed.returncode:
+            raise ValueError(f"Could not sign {binary}: {signed.stderr.strip()}")
     app = contents.parent
     command("codesign", "--force", "--sign", "-", app)
     command("codesign", "--verify", "--deep", "--strict", app)
