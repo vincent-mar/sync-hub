@@ -82,4 +82,4 @@
 
 - **交付**。新增 JSON/YAML 导入、差异预览、配置应用与 JSON 导出。当前配置以规范化 JSON 文件保存，SQLite 保存活动版本和已投影的任务。为 AI 新增 `profiles/AGENTS.md`、JSON 示例、Schema 与命令行接口。
 - **安全**。导入只更新定义。原有手动任务独立保留；受配置管理的任务只能通过导入改动。目录身份或已应用版本变化时重新预览。受影响的传输计划作废，历史记录保留。
-- **验证**。41 项测试通过，覆盖 JSON/YAML、重复键、目录冲突、过期审批、更新及停用。桌面包自检同时验证配置导入及独立 Dry Run 和 Copy。Intel 的磁盘镜像曾在挂载时带入 Finder 元数据，因此 Intel 流程优先验证并交付 ZIP。
+- **验证**。41 项测试通过，覆盖 JSON/YAML、重复键、目录冲突、过期审批、更新及停用。桌面包自检同时验证配置导入及独立 Dry Run 和 Copy。Chrome 用模拟响应验证了导入界面的差异预览及应用反馈。Apple Silicon macOS 26 构建挂载 DMG 后通过签名和本地服务测试，Intel macOS 15 构建从 ZIP 解包后通过了同一套测试。Intel 的磁盘镜像曾在挂载时带入 Finder 元数据，因此本版仅交付 ZIP。 [0.3.1 构建记录](https://github.com/vincent-mar/sync-hub/actions/runs/47681141430)
