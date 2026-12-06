@@ -1,5 +1,11 @@
 # Changelog / 变更记录
 
+## M3 guarded local Sync · 2026-12-07
+
+- Added local mirror previews, one-time confirmation bound to the task revision and plan, and deletion count and percentage limits.
+- Added verified backups and previewed add-only recovery into an independent empty folder.
+- Added a read-only Bisync initialization rehearsal using disposable replicas and work history.
+
 ## M3 read-only Check · 2026-12-07
 
 - Added read-only local comparison for saved paths, backed by Rclone checks and verified snapshots.

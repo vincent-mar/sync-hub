@@ -4,6 +4,10 @@ A local-first desktop manager for Rclone file transfer tasks. Sync Hub is design
 
 [简体中文](README.zh-CN.md)
 
+## M3 guarded local mirror
+
+A local Sync task can preview additions, overwrites, and removals. Apply it with a one-time, five-minute confirmation after reviewing both deletion limits. Sync Hub retains verified versions and can restore them to a separate empty preset. Use the [M3 test walkthrough](docs/user-guide-en.md#m3-guarded-mirror-and-recovery). Bisync currently provides an initialization rehearsal on disposable replicas.
+
 ## M2 local interface
 
 Install the web dependencies with `python3.11 -m pip install -r requirements-web.txt`, then run `python3.11 -m synchub.web` from the project root. See the [browser walkthrough](docs/user-guide-en.md#m2-browser-walkthrough) for an isolated setup. The interface authenticates a loopback session and saves tasks, path presets, language, and appearance to local SQLite.

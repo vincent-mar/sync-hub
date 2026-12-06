@@ -114,7 +114,7 @@ function tasksPage() {
         : button("detail", "details", task.id) + button("preview", "preview", task.id, "text");
       return `<article class="simple-row"><div>
         <h3>${html(task.name)}</h3><p>${html(pathOf(task.source))} → ${html(pathOf(task.target))}</p>
-        <p>${t("copy")} · ${t("manual")} · ${badge(status)} ${last ? formatDate(last.started) : ""}</p>
+        <p>${t(task.mode)} · ${t("manual")} · ${badge(status)} ${last ? formatDate(last.started) : ""}</p>
         ${task.description ? `<p>${html(task.description)}</p>` : ""}</div>
         <div class="task-buttons">${actions}</div></article>`;
     }).join("");
@@ -133,7 +133,9 @@ function directoryPage() {
 function logsPage(title) {
   const rows = historyData.map((run) => `<article class="simple-row"><div>
     <h3>${html(run.task_name ?? run.id)}</h3><p>${formatDate(run.started)} · ${badge(run.state)}</p></div>
-    ${run.comparison ? button("comparison-result", "check", run.id) : button("logs", "viewLogs", run.id)}</article>`).join("");
+    <div class="task-buttons">
+    ${run.backup ? button("recovery", "restoreBackup", run.id) : ""}
+    ${run.comparison ? button("comparison-result", "check", run.id) : button("logs", "viewLogs", run.id)}</div></article>`).join("");
   return `${head(title)}${panel("recentRuns", rows || `<p class="section-desc">${t("emptyLogs")}</p>`)}`;
 }
 
@@ -186,6 +188,14 @@ function taskForm(task, duplication = false) {
     ${field("source", `<select name="source">${formOptions(options, task?.source ?? options[0]?.[0])}</select>`)}
     ${field("destination", `<select name="target">${formOptions(options, task?.target ?? options[1]?.[0])}</select>`)}
     </div>
+    ${field("mode", `<select name="mode">${formOptions([["copy", t("copy")], ["sync", t("sync")]], task?.mode ?? "copy")}</select>`)}
+    <div id="mirror-policy" ${task?.mode !== "sync" ? "hidden" : ""}>
+      <div class="form-grid">
+        ${field("maxDeleteCount", `<input name="max_delete_count" type="number" min="0" step="1" value="${task?.max_delete_count ?? 10}" required>`)}
+        ${field("maxDeletePercent", `<input name="max_delete_percent" type="number" min="0" max="100" step="1" value="${task?.max_delete_percent ?? 5}" required>`)}
+      </div>
+      <p class="section-desc">${t("mirrorSafety")}</p>
+    </div>
     <div class="dialog-actions">${button("close", "cancel")}<button class="button primary">${t("save")}</button></div>
     </form>`);
 }
@@ -211,6 +221,7 @@ function details(task) {
     </div><p class="section-desc">${t("dragHint")}</p>
     </div><div class="dialog-actions">
       ${button("check", "checkConnection", task.id)}${button("compare", "check", task.id)}
+      ${button("bisync-preview", "bisyncPreview", task.id)}
       ${button("drag-preview", "preview", task.id, "primary")}
       ${button("edit", "edit", task.id)}${button("duplicate", "duplicate", task.id)}
       ${button("delete-review", "remove", task.id, "danger")}</div>`, task.name);
@@ -229,20 +240,93 @@ async function browse(path = "") {
     )}</select></div>`;
 }
 
+function fileList(label, items) {
+  return items.length ? `<h3>${t(label)} · ${items.length}</h3>
+    <ul>${items.map((item) => `<li>${html(item.path ?? item)}</li>`).join("")}</ul>` : "";
+}
+
 function resultPlan(task, plan) {
-  const added = plan.additions.map((entry) => `<li>${html(entry.path)}</li>`).join("");
-  const conflicts = plan.conflicts.map((entry) => `<li>${html(entry)}</li>`).join("");
+  const mirror = plan.mode === "sync";
+  const policy = mirror ? `<p class="section-desc">${t("mirrorSafety")}</p><p>${t("mirrorLimit", {
+    count: plan.limits.count, percent: plan.limits.percent, total: plan.target_files,
+  })}</p>${plan.blocker ? `<p role="alert">${t(plan.blocker)}</p>` : ""}` : "";
+  const statistics = mirror ? `<div>${t("updated")}<strong>${plan.overwrites.length}</strong></div>
+    <div>${t("removed")}<strong>${plan.deletions.length}</strong></div>`
+    : `<div>${t("conflicts")}<strong>${plan.conflicts.length}</strong></div>`;
+  const action = mirror ? "review-mirror" : "run";
+  const label = mirror ? "approve" : "confirmWrite";
   show("preview", `<div class="preview-grid">
     <div>${t("added")}<strong>${plan.additions.length}</strong></div>
-    <div>${t("conflicts")}<strong>${plan.conflicts.length}</strong></div>
+    ${statistics}
     <div>${t("bytes")}<strong>${t("bytesValue", { count: plan.estimated_bytes.toLocaleString(language()) })}</strong></div>
     </div>
-    ${added ? `<h3>${t("additionsList")}</h3><ul>${added}</ul>` : ""}
-    ${conflicts ? `<h3>${t("planConflicts")}</h3><ul>${conflicts}</ul>` : ""}
+    ${policy}
+    ${fileList("additionsList", plan.additions)}
+    ${fileList("updated", plan.overwrites ?? [])}
+    ${fileList("removed", plan.deletions ?? [])}
+    ${fileList("planConflicts", plan.conflicts ?? [])}
     ${plan.command ? `<pre><code>${html(plan.command)}</code></pre>${button("copy-command", "copyCommand", plan.command)}` : ""}
     <div class="dialog-actions">${button("close", "close")}${plan.can_run
-      ? `<button type="button" class="button primary" data-action="run" data-id="${task.id}" data-plan="${plan.id}">${t("confirmWrite")}</button>`
+      ? `<button type="button" class="button primary" data-action="${action}" data-id="${task.id}" data-plan="${plan.id}">${t(label)}</button>`
       : ""}</div>`, task.name);
+}
+
+function mirrorReview(task, planId) {
+  show("confirmTitle", `<form id="mirror-review">
+    <input name="taskId" type="hidden" value="${task.id}">
+    <input name="planId" type="hidden" value="${planId}">
+    <p class="section-desc">${t("mirrorSafety")}</p>
+    <p>${t("safetyDesc")}</p>
+    <label class="check-line"><input name="reviewed" type="checkbox" required>${t("acknowledge")}</label>
+    <div class="dialog-actions">${button("close", "cancel")}<button class="button primary">${t("approve")}</button></div>
+    </form>`, task.name);
+}
+
+async function requestChallenge(task, planId, reviewed) {
+  const challenge = await api(`tasks/${task.id}/confirm`, "POST", {
+    revision: task.revision, plan_id: planId, reviewed,
+  });
+  show("confirmTitle", `<form id="mirror-code">
+    <input name="taskId" type="hidden" value="${task.id}">
+    <input name="planId" type="hidden" value="${planId}">
+    <input name="challengeId" type="hidden" value="${challenge.id}">
+    <p class="section-desc">${t("confirmDesc")} <code class="confirm-code">${html(challenge.code)}</code></p>
+    ${field("enterCode", '<input name="code" inputmode="numeric" pattern="[0-9]{6}" required maxlength="6" autocomplete="off">')}
+    <div class="dialog-actions">${button("close", "cancel")}<button class="button primary">${t("confirmMirror")}</button></div>
+    </form>`, task.name);
+}
+
+function recoveryForm(runId) {
+  const options = data.presets.map(({ id, path }) => [id, `${id} · ${path}`]);
+  show("restoreBackup", `<form id="recovery-form">
+    <input name="runId" type="hidden" value="${html(runId)}">
+    <p>${t("recoveryNote")}</p>
+    ${field("recoveryTarget", `<select name="target" required>${formOptions([["", t("chooseFolder")], ...options], "")}</select>`)}
+    <div class="dialog-actions">${button("close", "cancel")}<button class="button primary">${t("preview")}</button></div>
+  </form>`);
+}
+
+async function previewRecovery(runId, target) {
+  const plan = await api(`runs/${runId}/recovery`, "POST", { target });
+  show("preview", `<p>${html(pathOf(target))}</p>${fileList("additionsList", plan.additions)}
+    <div class="dialog-actions">${button("close", "cancel")} ${button("restore", "restoreFiles", plan.id, "primary")}</div>`);
+}
+
+async function restoreBackup(planId) {
+  if (activeJob) return notify("busy");
+  const { id } = await api(`recovery/${planId}/run`, "POST", { request_id: crypto.randomUUID() });
+  show("restoreBackup", `<div id="job-progress"><p>${t("working")}</p></div>`);
+  dialog.dataset.job = id;
+  await watch(id, { name: t("restoreBackup") }, "restore");
+}
+
+function bisyncPlan(task, plan) {
+  show("bisyncPreview", `<p>${t("bisyncPreviewNote")}</p>
+    ${plan.blocker ? `<p role="alert">${t(plan.blocker)}</p>` : ""}
+    ${fileList("onlySource", plan.left_only)}${fileList("onlyTarget", plan.right_only)}
+    ${fileList("planConflicts", plan.conflicts)}
+    <div class="dialog-actions">${plan.command ? button("logs", "viewLogs", plan.id) : ""}${button("close", "close")}</div>`,
+    task.name);
 }
 
 function comparisonDetails(run, taskName) {
@@ -259,8 +343,13 @@ function comparisonDetails(run, taskName) {
 }
 
 function eventText(event) {
-  if (event.type === "rclone") return event.text;
+  if (["rclone", "command"].includes(event.type)) return event.text;
   if (event.type === "published") return `${t("published")} ${event.count} · ${event.path}`;
+  if (event.type === "mirror_change") {
+    const labels = { add: "mirrorAdd", remove: "mirrorRemove", replace: "mirrorReplace" };
+    return `${t(labels[event.kind])} · ${event.path}`;
+  }
+  if (event.path) return `${t(event.type)} · ${event.path}`;
   return t(event.code);
 }
 
@@ -285,7 +374,7 @@ function operationText(job) {
 }
 
 async function watch(id, task, action) {
-  const isRun = action !== "preview";
+  const isRun = !["preview", "bisync-preview"].includes(action);
   activeJob = id;
   let after = 0;
   const events = [];
@@ -304,10 +393,14 @@ async function watch(id, task, action) {
           } else if (isRun) {
             const run = job.data;
             show("liveExecution", `<p>${badge(job.state)} ${job.code ? t(job.code) : ""}</p>
-              ${run?.published == null ? "" : `<p>${t("published")} · ${run.published}</p>`}
-              <div class="dialog-actions">${run ? button("logs", "viewLogs", run.id) : ""}${button("close", "close")}</div>`, task.name);
+              ${run?.published == null ? "" : `<p>${t(run.mode === "sync" ? "mirrorWritten" : "published")} · ${run.published}</p>`}
+              ${run?.backup ? `<p>${t("backupLocation")} · <code>${html(run.backup)}</code></p>` : ""}
+              <div class="dialog-actions">${run?.backup ? button("recovery", "restoreBackup", run.id) : ""}
+              ${run ? button("logs", "viewLogs", run.id) : ""}${button("close", "close")}</div>`, task.name);
           } else if (job.state === "succeeded") {
-            resultPlan(data.tasks.find((item) => item.id === task.id) ?? task, job.data);
+            const current = data.tasks.find((item) => item.id === task.id) ?? task;
+            if (action === "bisync-preview") bisyncPlan(current, job.data);
+            else resultPlan(current, job.data);
           } else {
             dialog.close();
           }
@@ -323,17 +416,18 @@ async function watch(id, task, action) {
   }
 }
 
-async function startJob(action, task, planId) {
+async function startJob(action, task, planId, confirmation) {
   if (activeJob) return notify("busy");
   const body = { revision: task.revision };
   if (action === "run") {
     body.plan_id = planId;
     body.request_id = crypto.randomUUID();
+    if (confirmation) Object.assign(body, confirmation);
   }
   const { id } = await api(`tasks/${task.id}/${action}`, "POST", body);
   data.active = { id, action, task: task.id };
   render();
-  show(action === "preview" ? "preview" : "liveExecution", `<div id="job-progress"><p>${t("working")}</p></div>`, task.name);
+  show(["preview", "bisync-preview"].includes(action) ? "preview" : "liveExecution", `<div id="job-progress"><p>${t("working")}</p></div>`, task.name);
   dialog.dataset.job = id;
   await watch(id, task, action);
 }
@@ -381,11 +475,15 @@ document.addEventListener("click", async (event) => {
       case "drag-preview": dragPreview(id); break;
       case "preview": await startJob("preview", task); break;
       case "compare": await startJob("compare", task); break;
+      case "bisync-preview": await startJob("bisync-preview", task); break;
       case "run": await startJob("run", task, control.dataset.plan); break;
+      case "review-mirror": mirrorReview(task, control.dataset.plan); break;
+      case "recovery": recoveryForm(id); break;
+      case "restore": await restoreBackup(id); break;
       case "resume": {
         const job = data.active;
         if (!job || activeJob) break;
-        show(job.action === "preview" ? "preview" : "liveExecution",
+        show(["preview", "bisync-preview"].includes(job.action) ? "preview" : "liveExecution",
           `<div id="job-progress"><p>${t("working")}</p></div>`, task.name);
         dialog.dataset.job = job.id;
         await watch(job.id, task, job.action);
@@ -429,12 +527,26 @@ document.addEventListener("click", async (event) => {
 document.addEventListener("submit", async (event) => {
   event.preventDefault();
   const values = Object.fromEntries(new FormData(event.target));
+  const form = event.target.getAttribute("id");
   try {
-    if (event.target.getAttribute("id") === "preset-form") {
+    if (form === "recovery-form") {
+      await previewRecovery(values.runId, values.target);
+      return;
+    }
+    if (form === "mirror-review" || form === "mirror-code") {
+      const task = data.tasks.find((item) => item.id === values.taskId);
+      if (!task) return notify("changed_task");
+      if (form === "mirror-review") await requestChallenge(task, values.planId, values.reviewed === "on");
+      else await startJob("run", task, values.planId, { challenge_id: values.challengeId, code: values.code });
+      return;
+    }
+    if (form === "preset-form") {
       await api("presets", "POST", values);
       notify("presetSaved");
-    } else {
+    } else if (form === "task-form") {
       const { taskId, revision, ...task } = values;
+      task.max_delete_count = Number(task.max_delete_count);
+      task.max_delete_percent = Number(task.max_delete_percent);
       if (taskId) await api(`tasks/${taskId}`, "PUT", { ...task, revision: Number(revision) });
       else await api("tasks", "POST", task);
       notify("saveSuccess");
@@ -453,6 +565,8 @@ document.addEventListener("change", async (event) => {
       data.preferences = await api("preferences", "PUT", Object.fromEntries(new FormData(control.form)));
       render();
       document.querySelector(`[name="${control.name}"]`)?.focus();
+    } else if (control.name === "mode" && control.form?.id === "task-form") {
+      document.querySelector("#mirror-policy").hidden = control.value !== "sync";
     } else if (control.hasAttribute("data-template") && control.value) {
       control.form.elements.namedItem("name").value = t(control.value);
     } else if (control.hasAttribute("data-folder") && control.value) {

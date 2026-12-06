@@ -1,5 +1,5 @@
 {
-  "usage": "Sync Hub M1 · Local Copy\nUsage: python -m synchub [--state DIRECTORY] [--language system|en|zh-CN] ACTION\n\n  preset-set NAME PATH    Save an existing local directory\n  presets                 List saved paths\n  check SOURCE TARGET     Verify saved paths and access\n  compare SOURCE TARGET   Compare both directories without writes\n  preview SOURCE TARGET   Generate a dry run (optional --exclude PATTERN)\n  run PLAN_ID             Execute one current plan\n  runs                    List execution records\n  logs ID                 Read dry-run or execution events\n\nUse isolated test directories while evaluating M1.",
+  "usage": "Sync Hub M1 · Local Copy\nUsage: python -m synchub [--state DIRECTORY] [--language system|en|zh-CN] ACTION\n\n  preset-set NAME PATH    Save an existing local directory\n  presets                 List saved paths\n  check SOURCE TARGET     Verify saved paths and access\n  compare SOURCE TARGET   Compare both directories without writes\n  preview SOURCE TARGET   Generate a dry run (optional --exclude PATTERN)\n  bisync-preview SRC DST  Rehearse two-way initialization on isolated replicas\n  sync-preview SRC DST    Preview a guarded local mirror\n  sync-run PLAN_ID        Review and apply a local mirror\n  run PLAN_ID             Execute one current plan\n  recovery-preview RUN TARGET   Preview restore into an empty folder\n  recover PLAN_ID        Restore verified files from backup\n  runs                    List execution records\n  logs ID                 Read dry-run or execution events\n\nUse isolated test directories while evaluating M1.",
   "busy": "Another Sync Hub operation owns this workspace.",
   "cancelled": "The operation was cancelled.",
   "changed_file": "A file changed during inspection. Generate a new preview.",
@@ -44,5 +44,19 @@
   "csrf_required": "Refresh the local interface before making changes.",
   "request_conflict": "This request ID was already used for another operation.",
   "check_mismatch": "The Rclone comparison disagreed with the inspected files.",
-  "comparison_ready": "Read-only comparison complete."
+  "comparison_ready": "Read-only comparison complete.",
+  "review_required": "Review the plan before requesting an execution code.",
+  "invalid_code": "The confirmation code is invalid or has already been used.",
+  "expired_code": "The confirmation code expired. Review the plan again.",
+  "mode_mismatch": "This plan belongs to a different execution mode.",
+  "empty_mirror_source": "An empty source cannot be mirrored.",
+  "delete_limit": "The plan exceeds the allowed deletion count or percentage.",
+  "captured_changed_target": "A target changed during the operation. Its captured version is preserved in the backup folder.",
+  "terminal_review": "Review the mirror plan above, then type REVIEW to continue: ",
+  "terminal_review_word": "review",
+  "terminal_code": "Enter {code} within five minutes to apply this mirror: ",
+  "backup_unavailable": "The verified backup is unavailable or has changed.",
+  "recovery_target_not_empty": "Choose an empty recovery folder.",
+  "capture_preserved": "Restored the raced file name without overwriting anything.",
+  "bisync_conflict": "Files with the same name differ. Initialization rehearsal was blocked."
 }

@@ -64,13 +64,29 @@ class Rclone:
     def compare_command(self, source, target, work):
         return [self.binary, "check", source, target, "--one-way", "--no-traverse", *self.options(work)]
 
+    def sync_preview_command(self, source, target, work, max_delete):
+        return [
+            self.binary, "sync", source, target, "--dry-run", "--checksum",
+            "--max-delete", str(max_delete), *self.options(work),
+        ]
+
+    def bisync_preview_command(self, left, right, work):
+        return [
+            self.binary, "bisync", f"./{left.relative_to(work)}", f"./{right.relative_to(work)}",
+            "--dry-run", "--resync",
+            "--resync-mode", "path1", "--compare", "size,checksum", "--conflict-resolve", "none",
+            "--workdir", str(work / "history"), *self.logging_options(work),
+        ]
+
+    def options(self, work):
+        return ["--files-from0", str(work / "manifest"), *self.logging_options(work)]
+
     @staticmethod
-    def options(work):
+    def logging_options(work):
         return [
             "--config", str(work / "empty.conf"), "--cache-dir", str(work / "cache"),
-            "--files-from0", str(work / "manifest"), "--no-unicode-normalization",
-            "--use-json-log", "--log-level", "INFO", "--stats-log-level", "INFO", "--stats", "1s",
-            "--retries", "1",
+            "--no-unicode-normalization", "--use-json-log", "--log-level", "INFO",
+            "--stats-log-level", "INFO", "--stats", "1s", "--retries", "1",
         ]
 
     def execute(self, args, work, emit):
@@ -97,10 +113,10 @@ class Rclone:
                         progress = {
                             key: numeric_stat(payload["stats"].get(key)) for key in STAT_FIELDS
                         }
-                    if isinstance(payload, dict) and payload.get("skipped") == "copy":
-                        name, size = payload.get("object"), payload.get("size")
+                    if isinstance(payload, dict) and isinstance(payload.get("skipped"), str):
+                        operation, name, size = payload["skipped"], payload.get("object"), payload.get("size")
                         if isinstance(name, str) and type(size) is int:
-                            skipped[name] = size
+                            skipped.setdefault(operation, {})[name] = size
                     emit({"type": "rclone", "text": safe_text(line), "progress": progress})
             return process.wait(), progress, skipped
         except BaseException:

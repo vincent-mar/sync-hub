@@ -138,14 +138,14 @@ def relative_parts(relative):
     return parts
 
 
-def fingerprint(path, metadata, *, check_secrets):
+def fingerprint(path, metadata, *, check_secrets, dir_fd=None):
     verify_metadata(metadata)
     if not stat.S_ISREG(metadata.st_mode):
         raise Blocked("unsupported_file")
     digest = sha256()
     tail = b""
     flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-    with os.fdopen(os.open(path, flags), "rb") as stream:
+    with os.fdopen(os.open(path, flags, dir_fd=dir_fd), "rb") as stream:
         if stat_key(os.fstat(stream.fileno())) != stat_key(metadata):
             raise Blocked("changed_file")
         while block := stream.read(256 * 1024):
@@ -251,8 +251,8 @@ def open_root(root):
         os.close(current)
 
 
-def publish_file(staged, root_fd, root_device, parts):
-    """Publish an independently verified file. Link fails if its name already exists."""
+@contextmanager
+def open_parent(root_fd, root_device, parts, *, create=False):
     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
     current = os.dup(root_fd)
     try:
@@ -260,6 +260,8 @@ def publish_file(staged, root_fd, root_device, parts):
             try:
                 following = os.open(directory, flags, dir_fd=current)
             except FileNotFoundError:
+                if not create:
+                    raise
                 try:
                     os.mkdir(directory, dir_fd=current)
                 except FileExistsError:
@@ -267,11 +269,19 @@ def publish_file(staged, root_fd, root_device, parts):
                 following = os.open(directory, flags, dir_fd=current)
             os.close(current)
             current = following
-            if os.fstat(current).st_dev != root_device:
+            metadata = os.fstat(current)
+            verify_metadata(metadata)
+            if metadata.st_dev != root_device:
                 raise Blocked("unexpected_mount")
-        try:
-            os.link(staged, parts[-1], dst_dir_fd=current, follow_symlinks=False)
-        except FileExistsError as exc:
-            raise Blocked("changed_target") from exc
+        yield current
     finally:
         os.close(current)
+
+
+def publish_file(staged, root_fd, root_device, parts):
+    """Publish an independently verified file. Link fails if its name already exists."""
+    with open_parent(root_fd, root_device, parts, create=True) as parent:
+        try:
+            os.link(staged, parts[-1], dst_dir_fd=parent, follow_symlinks=False)
+        except FileExistsError as exc:
+            raise Blocked("changed_target") from exc

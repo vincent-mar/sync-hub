@@ -136,6 +136,56 @@ class WebTest(unittest.TestCase):
         self.assertEqual(task["id"], self.client.get("/api/v1/runs").json()[0]["task_id"])
 
     @unittest.skipUnless(shutil.which("rclone"), "Requires Rclone.")
+    def test_web_mirror_review_code_and_restore(self):
+        task = self.setup_task()
+        base = f"tasks/{task['id']}"
+        recover = self.root / "recover"
+        recover.mkdir()
+        self.write("presets", {"id": "restore", "path": str(recover)})
+        (self.source / "change").write_text("new")
+        (self.target / "change").write_text("old")
+        revised = self.write(base, {"name": task["name"], "mode": "sync", "source": "source",
+                                    "target": "target", "revision": 1}, method="PUT")
+        revision = revised["revision"]
+        job = self.write(f"{base}/preview", {"revision": revision})
+        plan = self.wait_job(job["id"])["data"]
+        body = {"revision": revision, "plan_id": plan["id"]}
+        response = self.client.post(f"/api/v1/{base}/run", headers=self.headers,
+                                    json={**body, "request_id": str(uuid4())})
+        self.assertEqual("review_required", response.json()["code"])
+        refused = self.client.post(f"/api/v1/{base}/confirm", headers=self.headers, json={**body, "reviewed": False})
+        self.assertEqual("review_required", refused.json()["code"])
+        token = self.write(f"{base}/confirm", {**body, "reviewed": True})
+        launched = self.write(f"{base}/run", {**body, "request_id": str(uuid4()),
+                                            "challenge_id": token["id"], "code": token["code"]})
+        result = self.wait_job(launched["id"])
+        self.assertEqual("succeeded", result["state"], result)
+        original = result["data"]
+        self.assertEqual("new", (self.target / "change").read_text())
+        restore = self.write(f"runs/{original['id']}/recovery", {"target": "restore"})
+        job = self.write(f"recovery/{restore['id']}/run", {"request_id": str(uuid4())})
+        self.assertEqual("succeeded", self.wait_job(job["id"])["state"])
+        self.assertEqual("old", (recover / "change").read_text())
+
+    @unittest.skipUnless(shutil.which("rclone"), "Requires Rclone.")
+    def test_bisync_rehearsal_has_no_execution_route(self):
+        task = self.setup_task()
+        base = f"tasks/{task['id']}"
+        (self.source / "one").write_text("left")
+        (self.target / "two").write_text("right")
+        job = self.write(f"{base}/bisync-preview", {"revision": task["revision"]})
+        preview = self.wait_job(job["id"])
+        self.assertEqual("succeeded", preview["state"])
+        self.assertFalse(preview["data"]["can_run"])
+        self.assertEqual(["one"], preview["data"]["left_only"])
+        self.assertEqual(["two"], preview["data"]["right_only"])
+        rejected = self.client.post(f"/api/v1/{base}/run", headers=self.headers, json={
+            "revision": task["revision"], "plan_id": preview["data"]["id"], "request_id": str(uuid4()),
+        })
+        self.assertEqual("changed_plan", rejected.json()["code"])
+        self.assertEqual(["two"], [entry.name for entry in self.target.iterdir()])
+
+    @unittest.skipUnless(shutil.which("rclone"), "Requires Rclone.")
     def test_edit_discards_previous_plan(self):
         task = self.setup_task()
         base = f"tasks/{task['id']}"

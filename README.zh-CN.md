@@ -4,6 +4,10 @@
 
 [English](README.md)
 
+## M3 受保护的本机镜像
+
+本机 Sync 任务可预览新增、覆盖和删除。审核删除数量和比例后，通过五分钟有效的一次性确认码执行。受影响版本经验证后保留，可恢复到独立空目录。体验见 [M3 镜像与恢复](docs/user-guide-zh-CN.md#m3-受保护的镜像与恢复)。Bisync 当前提供基于隔离副本的初始化预演。
+
 ## M2 本地界面
 
 从项目根目录运行 `python3.11 -m pip install -r requirements-web.txt` 安装依赖，再运行 `python3.11 -m synchub.web`。隔离体验步骤见 [M2 浏览器界面](docs/user-guide-zh-CN.md#m2-浏览器界面)。界面使用经过认证的环回会话，任务、预设路径、语言及外观保存在本机 SQLite。

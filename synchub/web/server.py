@@ -11,9 +11,13 @@ from typing import Annotated, Literal
 from fastapi import FastAPI, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
+from ..approvals import Approvals
+from ..bisync_preview import BisyncPreview
 from ..engine import Engine
+from ..mirror import GuardedSync
+from ..recovery import Recovery
 from ..safety import Blocked, local_root
 from ..state import safe_id
 from ..task_store import TaskStore
@@ -45,6 +49,9 @@ class TaskInput(Input):
     group: Short = ""
     source: Short
     target: Short
+    mode: Literal["copy", "sync"] = "copy"
+    max_delete_count: int = Field(default=10, ge=0, strict=True)
+    max_delete_percent: int = Field(default=5, ge=0, le=100, strict=True)
     revision: int | None = None
 
 
@@ -54,6 +61,21 @@ class RevisionInput(Input):
 
 class RunInput(RevisionInput):
     plan_id: Short
+    request_id: Short
+    challenge_id: Short | None = None
+    code: Short | None = None
+
+
+class ConfirmInput(RevisionInput):
+    plan_id: Short
+    reviewed: bool = Field(strict=True)
+
+
+class RecoveryInput(Input):
+    target: Short
+
+
+class RecoveryRunInput(Input):
     request_id: Short
 
 
@@ -73,6 +95,7 @@ def create_app(state, *, port, ticket, browse_root):
     base = Path(local_root(browse_root, endpoint=False).path)
     store = TaskStore(state)
     jobs = Jobs()
+    approvals = Approvals()
     auth = {"ticket": ticket, "issued": time.monotonic(), "session": "", "csrf": ""}
 
     @asynccontextmanager
@@ -223,7 +246,13 @@ def create_app(state, *, port, ticket, browse_root):
         task = current_task(id, body.revision)
 
         def work(emit, stop):
-            plan = Engine(state).preview(task["source"], task["target"])
+            if task["mode"] == "sync":
+                plan = GuardedSync(state).preview_mirror(
+                    task["source"], task["target"], max_count=task["max_delete_count"],
+                    max_percent=task["max_delete_percent"], stop_requested=stop,
+                )
+            else:
+                plan = Engine(state).preview(task["source"], task["target"])
             store.preview(task, plan)
             return plan
 
@@ -242,17 +271,47 @@ def create_app(state, *, port, ticket, browse_root):
 
         return jobs.start("compare", id, work)
 
+    @app.post("/api/v1/tasks/{id}/bisync-preview")
+    def bisync_preview(id: str, body: RevisionInput):
+        task = current_task(id, body.revision)
+
+        def work(emit, stop):
+            return BisyncPreview(state).rehearse(
+                task["source"], task["target"], on_event=emit, stop_requested=stop,
+            )
+
+        return jobs.start("bisync-preview", id, work)
+
+    def scope_for(task, plan_id):
+        if task["preview_id"] != plan_id:
+            raise Blocked("changed_plan")
+        return auth["session"], task["id"], task["revision"]
+
+    @app.post("/api/v1/tasks/{id}/confirm")
+    def confirm(id: str, body: ConfirmInput):
+        task = current_task(id, body.revision)
+        if task["mode"] != "sync":
+            raise Blocked("mode_mismatch")
+        scope = scope_for(task, body.plan_id)
+        return GuardedSync(state).issue(body.plan_id, approvals, scope, reviewed=body.reviewed)
+
     @app.post("/api/v1/tasks/{id}/run")
     def run(id: str, body: RunInput):
         task = current_task(id, body.revision)
-        if task["preview_id"] != body.plan_id:
-            raise Blocked("changed_plan")
+        scope = scope_for(task, body.plan_id)
+        if task["mode"] == "sync" and (not body.challenge_id or not body.code):
+            raise Blocked("review_required")
 
         def work(emit, stop):
+            if task["mode"] == "sync":
+                return GuardedSync(state).run_mirror(
+                    body.plan_id, approvals, scope, body.challenge_id, body.code,
+                    on_event=emit, stop_requested=stop,
+                )
             return Engine(state).run(body.plan_id, on_event=emit, stop_requested=stop)
 
         key = safe_id(body.request_id)
-        return jobs.start("run", id, work, key=key, binding=(id, body.revision, body.plan_id))
+        return jobs.start("run", id, work, key=key, binding=(id, body.revision, body.plan_id, body.challenge_id))
 
     @app.get("/api/v1/jobs/{id}")
     def job(id: str, after: int = Query(0, ge=0)):
@@ -262,6 +321,17 @@ def create_app(state, *, port, ticket, browse_root):
     def stop_job(id: str):
         jobs.stop(id)
         return {"ok": True}
+
+    @app.post("/api/v1/runs/{id}/recovery")
+    def recovery_preview(id: str, body: RecoveryInput):
+        return Recovery(state).preview_recovery(id, body.target)
+
+    @app.post("/api/v1/recovery/{id}/run")
+    def recovery_run(id: str, body: RecoveryRunInput):
+        def work(emit, stop):
+            return Recovery(state).run_recovery(id, on_event=emit, stop_requested=stop)
+
+        return jobs.start("restore", id, work, key=safe_id(body.request_id), binding=("restore", id))
 
     @app.get("/api/v1/runs")
     def runs():

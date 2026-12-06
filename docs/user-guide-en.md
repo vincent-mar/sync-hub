@@ -53,4 +53,14 @@ python3.11 -m synchub.web --state "$trial/app" --browse-root "$trial"
 
 In task **Details**, choose **Check** to compare both saved paths without writing to either folder. Findings are accessible from Logs. The CLI equivalent is `compare source target`.
 
-The current browser interface performs manual, local, add-only Copy. Presets and history remain in the application's private data directory.
+New tasks default to manual, local, add-only Copy. Presets and history remain in the application's private data directory.
+
+## M3 guarded mirror and recovery
+
+1. Use independent test folders. Select **Sync** for the task and set the maximum deletion count and percentage. The default allows at most 10 deletions and at most 5% of destination files in scope.
+2. Drag the source to the target, or select **Dry run**. Review the three lists and the deletion limits. An empty source, unsafe paths or exceeded limits block execution.
+3. Acknowledge the review and enter the confirmation code within five minutes. Select **Run Mirror** to apply the plan. The code is tied to the session, task revision and plan. A changed plan requires a new preview.
+4. In **Logs**, select **Recover backup**. Choose a registered, separate empty directory, review the preview and restore. The original mirror source and destination, their ancestors and nested paths cannot be recovery destinations. Recovery is add-only.
+5. In task **Details**, select **Rehearse Bisync** to list files unique to each side and any same-name conflicts. The rehearsal runs on isolated replicas. Two-way writes remain disabled.
+
+The terminal commands are `sync-preview SRC DST`, `sync-run PLAN_ID`, `recovery-preview MIRROR_RUN_ID RECOVERY_PRESET`, and `recover PLAN_ID`. Use `bisync-preview SRC DST` for an initialization rehearsal. Keep the same `--state` across commands.

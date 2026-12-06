@@ -79,7 +79,7 @@ class Engine:
                     if exit_code:
                         raise Blocked("rclone_failed")
                     expected = {entry.path: entry.size for entry in additions}
-                    if skipped != expected or any((work / "stage").iterdir()):
+                    if skipped != {"copy": expected} or any((work / "stage").iterdir()):
                         raise Blocked("dry_run_mismatch")
             plan = {
                 "id": plan_id, "created": self.clock(), "source": source_id, "target": target_id,
@@ -161,6 +161,8 @@ class Engine:
         with self.state.lock():
             self.state.recover_runs(self.clock())
             plan = self.state.plan(plan_id)
+            if plan["mode"] != "copy":
+                raise Blocked("mode_mismatch")
             age = self.clock() - plan["created"]
             if not 0 <= age <= PLAN_MAX_AGE:
                 raise Blocked("expired_plan")

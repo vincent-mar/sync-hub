@@ -179,7 +179,16 @@ class State:
                 run = json.loads(body)
                 if run["state"] == "running":
                     run.update(state="interrupted", finished=now, code="interrupted", published=None)
+                    if run.get("mode") == "sync":
+                        run.update(removed=None, overwritten=None)
                     db.execute("UPDATE runs SET body = ? WHERE id = ?", (encode(run), id))
+
+    def get_run(self, id):
+        with self.connect() as db:
+            row = db.execute("SELECT body FROM runs WHERE id = ?", (safe_id(id),)).fetchone()
+        if row is None:
+            raise Blocked("unknown_id")
+        return json.loads(row[0])
 
     def runs(self):
         with self.connect() as db:

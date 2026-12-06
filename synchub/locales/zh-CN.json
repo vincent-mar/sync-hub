@@ -1,5 +1,5 @@
 {
-  "usage": "Sync Hub M1 · 本机复制\n用法：python -m synchub [--state 目录] [--language system|en|zh-CN] 操作\n\n  preset-set 名称 路径    保存已存在的本机目录\n  presets                 列出预设路径\n  check 源 目标           检查预设路径和访问权限\n  compare 源 目标         只读比较两端差异\n  preview 源 目标         生成预览，可选 --exclude 规则\n  run 计划ID              执行一次当前计划\n  runs                    列出运行记录\n  logs ID                 查看预览或执行事件\n\n体验 M1 时请使用独立测试目录。",
+  "usage": "Sync Hub M1 · 本机复制\n用法：python -m synchub [--state 目录] [--language system|en|zh-CN] 操作\n\n  preset-set 名称 路径    保存已存在的本机目录\n  presets                 列出预设路径\n  check 源 目标           检查预设路径和访问权限\n  compare 源 目标         只读比较两端差异\n  preview 源 目标         生成预览，可选 --exclude 规则\n  bisync-preview 源 目标   在隔离副本中预演双向初始化\n  sync-preview 源 目标    预览受保护的本机镜像\n  sync-run 计划ID         审阅并执行本机镜像\n  run 计划ID              执行一次当前计划\n  recovery-preview 运行ID 目标   预览恢复到空目录\n  recover 计划ID          从备份恢复已验证的文件\n  runs                    列出运行记录\n  logs ID                 查看预览或执行事件\n\n体验 M1 时请使用独立测试目录。",
   "busy": "另一个 Sync Hub 操作正在使用此工作区。",
   "cancelled": "操作已取消。",
   "changed_file": "检查期间文件已变化，请重新预览。",
@@ -44,5 +44,19 @@
   "csrf_required": "请刷新本机界面后再修改。",
   "request_conflict": "此请求 ID 已用于其他操作。",
   "check_mismatch": "Rclone 的比较结果与检查到的文件不一致。",
-  "comparison_ready": "只读差异检查已完成。"
+  "comparison_ready": "只读差异检查已完成。",
+  "review_required": "请先审阅计划，再申请执行确认码。",
+  "invalid_code": "确认码无效或已使用。",
+  "expired_code": "确认码已过期，请重新审阅计划。",
+  "mode_mismatch": "这份计划属于其他执行模式。",
+  "empty_mirror_source": "源目录为空，已阻止镜像。",
+  "delete_limit": "计划超过允许的删除数量或比例。",
+  "captured_changed_target": "目标在执行期间发生变化，捕获的版本已保存在备份目录。",
+  "terminal_review": "审阅上方镜像计划，输入「确认」继续：",
+  "terminal_review_word": "确认",
+  "terminal_code": "请在五分钟内输入 {code} 执行镜像：",
+  "backup_unavailable": "已校验的备份不可用或内容已变化。",
+  "recovery_target_not_empty": "请选择空的恢复目录。",
+  "capture_preserved": "已在未覆盖现有文件的情况下恢复竞争文件的原名称。",
+  "bisync_conflict": "存在内容不同的同名文件，双向初始化预演已阻止。"
 }

@@ -31,6 +31,15 @@ class TaskStore:
                     value TEXT NOT NULL
                 );
             """)
+            db.execute("BEGIN IMMEDIATE")
+            columns = {row[1] for row in db.execute("PRAGMA table_info(local_tasks)")}
+            for field, definition in (
+                ("mode", "TEXT NOT NULL DEFAULT 'copy' CHECK (mode IN ('copy', 'sync'))"),
+                ("max_delete_count", "INTEGER NOT NULL DEFAULT 10 CHECK (max_delete_count >= 0)"),
+                ("max_delete_percent", "INTEGER NOT NULL DEFAULT 5 CHECK (max_delete_percent BETWEEN 0 AND 100)"),
+            ):
+                if field not in columns:
+                    db.execute(f"ALTER TABLE local_tasks ADD COLUMN {field} {definition}")
 
     def list(self):
         with self.state.connect() as db:
@@ -48,9 +57,10 @@ class TaskStore:
 
     @staticmethod
     def row(row):
-        id, name, description, group, source, target, revision, preview_id, _ = row
+        id, name, description, group, source, target, revision, preview_id, _, mode, count, percent = row
         return {"id": id, "name": name, "description": description, "group": group,
-                "source": source, "target": target, "revision": revision, "preview_id": preview_id}
+                "source": source, "target": target, "revision": revision, "preview_id": preview_id,
+                "mode": mode, "max_delete_count": count, "max_delete_percent": percent}
 
     def write(self, values, id=None, revision=None):
         with self.state.lock():
@@ -59,12 +69,17 @@ class TaskStore:
             if values["source"] == values["target"]:
                 raise Blocked("overlapping_path")
             columns = tuple(values[key].strip() for key in ("name", "description", "group", "source", "target"))
+            policy = (values["mode"], values["max_delete_count"], values["max_delete_percent"])
             if not columns[0]:
                 raise Blocked("invalid_arguments")
             if id is None:
                 id = str(uuid4())
                 with self.state.connect() as db:
-                    db.execute("INSERT INTO local_tasks VALUES (?, ?, ?, ?, ?, ?, 1, NULL, 0)", (id, *columns))
+                    db.execute("""
+                        INSERT INTO local_tasks
+                        (id, name, description, task_group, source, target, revision, mode, max_delete_count, max_delete_percent)
+                        VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+                    """, (id, *columns, *policy))
             else:
                 task = self.get(id)
                 if revision != task["revision"]:
@@ -74,8 +89,9 @@ class TaskStore:
                         db.execute("UPDATE plans SET consumed = 1 WHERE id = ?", (task["preview_id"],))
                     db.execute("""
                         UPDATE local_tasks SET name = ?, description = ?, task_group = ?, source = ?, target = ?,
+                        mode = ?, max_delete_count = ?, max_delete_percent = ?,
                         revision = revision + 1, preview_id = NULL WHERE id = ?
-                    """, (*columns, id))
+                    """, (*columns, *policy, id))
         return self.get(id)
 
     def archive(self, id, revision):

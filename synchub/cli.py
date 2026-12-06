@@ -6,7 +6,11 @@ import locale
 from pathlib import Path
 import sys
 
+from .approvals import Approvals
+from .bisync_preview import BisyncPreview
 from .engine import Engine
+from .mirror import GuardedSync
+from .recovery import Recovery
 from .safety import Blocked, Root, disjoint, local_root
 from .state import State, default_state
 
@@ -35,13 +39,19 @@ def parser():
     register.add_argument("path", type=Path)
     for action in "presets", "runs":
         commands.add_parser(action, add_help=False)
-    for action in "check", "compare", "preview":
+    for action in "check", "compare", "preview", "sync-preview", "bisync-preview":
         command = commands.add_parser(action, add_help=False)
         command.add_argument("source")
         command.add_argument("target")
-        if action == "preview":
+        if action in {"preview", "sync-preview"}:
             command.add_argument("--exclude", action="append", default=[])
-    for action in "run", "logs":
+        if action == "sync-preview":
+            command.add_argument("--max-delete-count", type=int, default=10)
+            command.add_argument("--max-delete-percent", type=int, default=5)
+    recovery = commands.add_parser("recovery-preview", add_help=False)
+    recovery.add_argument("run_id")
+    recovery.add_argument("target")
+    for action in "run", "sync-run", "recover", "logs":
         command = commands.add_parser(action, add_help=False)
         command.add_argument("id")
     return root
@@ -79,6 +89,36 @@ def perform(args, strings):
         except FileNotFoundError as exc:
             raise Blocked("unknown_id") from exc
         return None, 0
+    if args.action == "bisync-preview":
+        plan = BisyncPreview(state).rehearse(args.source, args.target)
+        return plan, 0 if not plan["blocker"] else 2
+    if args.action == "recovery-preview":
+        return Recovery(state).preview_recovery(args.run_id, args.target), 0
+    if args.action == "recover":
+        run = Recovery(state).run_recovery(args.id, on_event=lambda event: show_event(event, strings))
+        return annotated_run(run, strings)
+    if args.action == "sync-preview":
+        plan = GuardedSync(state).preview_mirror(
+            args.source, args.target, max_count=args.max_delete_count,
+            max_percent=args.max_delete_percent, excludes=args.exclude,
+        )
+        return plan, 0 if plan["can_run"] else 2
+    if args.action == "sync-run":
+        if not sys.stdin.isatty():
+            raise Blocked("review_required")
+        engine = GuardedSync(state)
+        plan = engine.pending(args.id)
+        output(plan)
+        reviewed = input(strings["terminal_review"]).strip().casefold() == strings["terminal_review_word"]
+        approvals = Approvals()
+        scope = ("terminal",)
+        challenge = engine.issue(args.id, approvals, scope, reviewed=reviewed)
+        code = input(strings["terminal_code"].format(code=challenge["code"])).strip()
+        run = engine.run_mirror(
+            args.id, approvals, scope, challenge["id"], code,
+            on_event=lambda event: show_event(event, strings),
+        )
+        return annotated_run(run, strings)
     engine = Engine(state)
     if args.action == "check":
         return engine.check(args.source, args.target), 0
@@ -91,10 +131,14 @@ def perform(args, strings):
 
         run = (engine.run(args.id, on_event=emit) if args.action == "run"
                else engine.compare(args.source, args.target, on_event=emit))
-        if run["code"]:
-            run = {**run, "message": strings[run["code"]]}
-        return run, {"succeeded": 0, "cancelled": 130}.get(run["state"], 2)
+        return annotated_run(run, strings)
     raise Blocked("invalid_arguments")
+
+
+def annotated_run(run, strings):
+    if run["code"]:
+        run = {**run, "message": strings[run["code"]]}
+    return run, {"succeeded": 0, "cancelled": 130}.get(run["state"], 2)
 
 
 def main(argv=None):
@@ -109,10 +153,10 @@ def main(argv=None):
         if data is not None:
             output(data)
         return exit_code
-    except (Blocked, OSError, KeyboardInterrupt) as exc:
+    except (Blocked, OSError, EOFError, KeyboardInterrupt) as exc:
         if isinstance(exc, Blocked):
             code = exc.code
-        elif isinstance(exc, KeyboardInterrupt):
+        elif isinstance(exc, (EOFError, KeyboardInterrupt)):
             code = "cancelled"
         elif isinstance(exc, PermissionError):
             code = "permission_denied"
