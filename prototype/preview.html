@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Sync Hub">
+  <title>Sync Hub</title>
+  <style>
+:root {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color-scheme: light;
+  --canvas: #f6f7fb;
+  --surface: #fff;
+  --muted-surface: #f8f8fc;
+  --text: #201c36;
+  --muted: #5e5b72;
+  --subtle: #77738a;
+  --border: #e7e5f0;
+  --primary: #553fc9;
+  --primary-text: #fff;
+  --selected: #efebff;
+  --sidebar: #171429;
+  --sidebar-muted: #b9b3ce;
+  --sidebar-active: #34275a;
+  --green-bg: #e5f5ec;
+  --green: #1b6f4c;
+  --amber-bg: #fff3da;
+  --amber: #835516;
+  --red-bg: #fcebf0;
+  --red: #a82f51;
+  --shadow: 0 16px 42px #2c20501e;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #141321;
+  --surface: #1c1a2c;
+  --muted-surface: #232033;
+  --text: #f4f1ff;
+  --muted: #c1bad5;
+  --subtle: #a8a0bd;
+  --border: #383249;
+  --primary: #b4a2ff;
+  --primary-text: #1b1339;
+  --selected: #312746;
+  --sidebar: #11101c;
+  --sidebar-muted: #b0a9c2;
+  --sidebar-active: #2c2345;
+  --green-bg: #1f392f;
+  --green: #a2e4be;
+  --amber-bg: #3d3123;
+  --amber: #f0cc88;
+  --red-bg: #422535;
+  --red: #ffb3c5;
+  --shadow: 0 16px 42px #08060f66;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--text); font-size: 14px; }
+button, input, select { font: inherit; }
+button, select { cursor: pointer; }
+a { color: inherit; }
+:focus-visible { outline: 3px solid #9482f8; outline-offset: 3px; }
+.layout { display: grid; grid-template-columns: 219px minmax(0, 1fr); min-height: 100vh; }
+.sidebar { display: flex; flex-direction: column; gap: 38px; background: var(--sidebar); color: #fff; padding: 30px 16px 20px; position: sticky; top: 0; height: 100vh; }
+.brand { display: flex; align-items: center; gap: 12px; padding: 0 10px; font-size: 20px; font-weight: 730; text-decoration: none; letter-spacing: -.03em; }
+.brand-icon { background: #765af2; border-radius: 11px; width: 36px; height: 36px; display: grid; place-items: center; font: 700 25px/1 system-ui, sans-serif; box-shadow: inset 0 0 0 1px #fff3; }
+.sidebar nav { display: grid; gap: 5px; }
+.sidebar nav a { color: var(--sidebar-muted); min-height: 43px; padding: 9px 10px; border-radius: 9px; display: flex; gap: 11px; align-items: center; line-height: 1.3; font-weight: 550; text-decoration: none; }
+.sidebar nav a:hover { background: #ffffff12; color: #fff; }
+.sidebar nav a[aria-current="page"] { color: #f5efff; background: var(--sidebar-active); }
+.nav-icon { display: grid; place-items: center; width: 20px; font: 20px/1 system-ui, sans-serif; color: #c0adee; }
+.sidebar-end { margin-top: auto; display: flex; align-items: center; gap: 10px; border-top: 1px solid #fff2; padding: 18px 6px 0; }
+.sidebar-end small { color: var(--sidebar-muted); display: block; margin-top: 4px; }
+.device-icon { flex: 0 0 36px; display: grid; height: 36px; place-items: center; color: #dbd0ff; background: #2e2546; border-radius: 10px; }
+.topbar { height: 72px; padding: 0 35px; display: flex; align-items: center; justify-content: space-between; gap: 15px; border-bottom: 1px solid var(--border); background: var(--surface); }
+.breadcrumb, .top-actions { margin: 0; display: flex; align-items: center; gap: 12px; color: var(--muted); }
+.breadcrumb strong { color: var(--text); }
+.prototype-label { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 12px; font-weight: 700; color: var(--primary); padding: 6px 10px; border-radius: 999px; background: var(--selected); }
+.prototype-label i, .status i { width: 6px; height: 6px; display: inline-block; background: currentColor; border-radius: 50%; }
+.content { max-width: 1440px; margin: 0 auto; padding: 33px 35px 48px; }
+.page-head { display: flex; align-items: flex-end; gap: 18px; justify-content: space-between; margin-bottom: 24px; }
+h1, h2, h3, p { margin-top: 0; }
+h1 { margin-bottom: 8px; font-size: clamp(28px, 3.3vw, 41px); font-weight: 740; letter-spacing: -.05em; }
+h2 { font-size: 18px; letter-spacing: -.025em; margin-bottom: 0; }
+h3 { font-size: 15px; }
+.page-head p, .section-desc { color: var(--muted); margin-bottom: 0; line-height: 1.55; }
+.button, button.quiet { border: 1px solid var(--border); background: var(--surface); color: var(--text); font-weight: 650; padding: 8px 12px; border-radius: 8px; min-height: 35px; line-height: 1.2; white-space: nowrap; }
+.button:hover, button.quiet:hover { background: var(--selected); }
+.button.primary { color: var(--primary-text); background: var(--primary); border-color: var(--primary); }
+.button.primary:hover { filter: brightness(.92); }
+.button.danger { color: var(--red); }
+.button:disabled { opacity: .52; cursor: default; }
+.button.text { color: var(--primary); border-color: transparent; background: transparent; }
+.button.text:hover { background: var(--selected); }
+.globe { min-width: 61px; }
+.metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-bottom: 24px; }
+.metric, .panel { border: 1px solid var(--border); border-radius: 13px; background: var(--surface); }
+.metric { min-height: 100px; display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 8px; padding: 16px 18px; }
+.metric span { color: var(--muted); font-weight: 620; }
+.metric strong { display: block; margin-top: 7px; font-size: 29px; line-height: 1.05; letter-spacing: -.06em; }
+.metric b { display: grid; width: 34px; height: 34px; place-items: center; color: var(--primary); background: var(--selected); border-radius: 9px; font: 700 18px/1 system-ui, sans-serif; }
+.metric:nth-child(2) b { color: var(--amber); background: var(--amber-bg); }
+.metric:nth-child(3) b { color: var(--green); background: var(--green-bg); }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 61px; padding: 13px 17px; }
+.panel-head h2 { min-width: max-content; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: start; }
+thead { background: var(--muted-surface); }
+th, td { padding: 13px 11px; border-top: 1px solid var(--border); text-align: start; vertical-align: middle; }
+th { color: var(--muted); font-weight: 680; font-size: 12px; white-space: nowrap; }
+th:first-child, td:first-child { padding-inline-start: 17px; }
+th:last-child, td:last-child { padding-inline-end: 17px; }
+td.name { min-width: 145px; max-width: 190px; font-weight: 700; overflow-wrap: anywhere; }
+td.path { min-width: 170px; max-width: 295px; }
+td.path div { display: flex; align-items: start; gap: 7px; overflow-wrap: anywhere; }
+td.path div + div { margin-top: 6px; color: var(--muted); }
+.path-symbol { color: var(--primary); flex: none; }
+.mode { font-size: 12px; font-weight: 650; white-space: nowrap; }
+.direction { display: block; color: var(--muted); font-size: 12px; margin-top: 4px; }
+td.time, td.actions { white-space: nowrap; }
+td.time { color: var(--muted); font-size: 12px; }
+.task-buttons { display: flex; align-items: center; gap: 4px; }
+.task-buttons .button { min-height: 31px; padding: 6px 8px; }
+.status { display: inline-flex; align-items: center; gap: 6px; background: var(--muted-surface); padding: 5px 8px; border-radius: 99px; color: var(--muted); line-height: 1.2; font-size: 11px; font-weight: 700; }
+.status.ready, .status.succeeded { background: var(--green-bg); color: var(--green); }
+.status.draft, .status.review { background: var(--amber-bg); color: var(--amber); }
+.status.running { background: var(--selected); color: var(--primary); }
+.status.blocked, .status.cancelled { background: var(--red-bg); color: var(--red); }
+.notice { display: flex; align-items: flex-start; gap: 12px; margin-top: 17px; border: 1px solid var(--border); background: var(--surface); padding: 14px 16px; border-radius: 11px; }
+.notice i { flex: none; display: grid; place-items: center; font-style: normal; font-weight: 750; color: var(--primary); background: var(--selected); width: 27px; height: 27px; border-radius: 8px; }
+.notice strong { display: block; }
+.notice p { color: var(--muted); margin: 4px 0 0; line-height: 1.55; }
+.field { display: grid; min-width: 0; gap: 6px; margin-bottom: 15px; color: var(--muted); font-size: 13px; font-weight: 650; }
+.field input, .field select, .search { min-width: 0; width: 100%; }
+input, select { min-height: 36px; padding: 7px 9px; border: 1px solid var(--border); border-radius: 8px; background: var(--muted-surface); color: var(--text); }
+.search { max-width: 215px; }
+.detail { display: grid; gap: 15px; padding: 17px; }
+.detail article { border: 1px solid var(--border); border-radius: 10px; padding: 14px; }
+.detail article h3 { margin: 0 0 6px; }
+.detail article p { color: var(--muted); margin: 4px 0; overflow-wrap: anywhere; line-height: 1.55; }
+.simple-row { display: flex; gap: 12px; justify-content: space-between; align-items: center; }
+dialog { width: min(660px, calc(100% - 28px)); max-height: 87vh; padding: 23px; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 17px; box-shadow: var(--shadow); }
+dialog::backdrop { background: #100d25a0; }
+.dialog-head { display: flex; align-items: start; justify-content: space-between; gap: 12px; margin-bottom: 17px; }
+.dialog-head h2 { font-size: 22px; margin: 0; }
+.dialog-head p { color: var(--muted); margin: 4px 0 0; overflow-wrap: anywhere; }
+.icon-button { display: grid; place-items: center; width: 33px; height: 33px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--muted); font-size: 21px; }
+.dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.form-grid, .preview-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 13px; }
+.preview-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.preview-grid div { border: 1px solid var(--border); border-radius: 9px; padding: 10px; color: var(--muted); }
+.preview-grid strong { color: var(--text); display: block; font-size: 17px; margin-top: 4px; }
+pre { background: var(--muted-surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.7; max-height: 220px; overflow: auto; }
+code { font-family: ui-monospace, Menlo, Consolas, monospace; }
+input[type="checkbox"] { min-height: auto; }
+.check-line { display: flex; align-items: center; gap: 8px; }
+.confirm-code { display: inline-block; padding: 4px 7px; background: var(--selected); color: var(--primary); font-weight: 750; border-radius: 6px; }
+#toast { position: fixed; bottom: 20px; right: 20px; max-width: min(370px, calc(100vw - 40px)); z-index: 2; }
+#toast:not(:empty) { background: var(--sidebar); color: #fff; padding: 12px 16px; border-radius: 9px; box-shadow: var(--shadow); }
+@media (max-width: 1050px) {
+  .topbar { padding-inline: 22px; }
+  .content { padding-inline: 22px; }
+  .optional-column { display: none; }
+}
+@media (max-width: 760px) {
+  .layout { display: block; }
+  .sidebar { position: static; height: auto; gap: 13px; padding: 11px 12px; }
+  .brand { padding: 0; font-size: 17px; }
+  .brand-icon { width: 30px; height: 30px; font-size: 20px; }
+  .sidebar nav { display: flex; overflow-x: auto; padding: 3px 2px; }
+  .sidebar nav a { min-height: 34px; white-space: nowrap; gap: 6px; padding: 6px 8px; }
+  .nav-icon { display: none; }
+  .sidebar-end { display: none; }
+  .topbar { min-height: 48px; height: auto; padding: 8px 12px; }
+  .content { padding: 22px 12px; }
+  .page-head { align-items: flex-start; }
+  .metric { padding: 11px; grid-template-columns: 1fr; min-height: 70px; }
+  .metric b { display: none; }
+  .metric strong { font-size: 23px; }
+  .metrics { gap: 7px; margin-bottom: 14px; }
+}
+@media (max-width: 430px) {
+  .breadcrumb > span { display: none; }
+  .page-head { display: block; }
+  .page-head .button { margin-top: 12px; }
+  .form-grid { grid-template-columns: 1fr; }
+}
+</style>
+  <script type="application/json" data-locales>{"en":{"device":"This device","localWorkspace":"Local workspace","navigation":"Main navigation","prototype":"M0 prototype","languageButton":"简中","switchLanguage":"Switch to Simplified Chinese","dashboard":"Dashboard","tasks":"Sync Tasks","directories":"Directories","workflows":"Workflows","scheduler":"Scheduler","remotes":"Remotes","logs":"Logs","settings":"Settings","dashboardDesc":"Check task readiness and recent activity on this device.","tasksDesc":"Review changes before transferring files between registered directories.","directoriesDesc":"Map logical directories to paths on the execution device.","workflowsDesc":"Arrange dependent tasks in execution order.","schedulerDesc":"Manage triggers and see which service owns each schedule.","remotesDesc":"Review execution devices and approved remote endpoint references.","logsDesc":"Review activity, progress, and the original engine output.","settingsDesc":"Set the display language and appearance for this workspace.","newTask":"New task","allTasks":"All tasks","taskCount":"Configured tasks","needsPreview":"Needs preview","successfulRuns":"Successful runs","name":"Task","description":"Description","group":"Group","route":"Source / destination","mode":"Mode","status":"Status","lastRun":"Last run","nextRun":"Next run","actions":"Actions","search":"Find a task…","copy":"Copy","sync":"Sync","bisync":"Bisync","check":"Check","oneWay":"One-way","twoWay":"Two-way","compare":"Compare","draft":"Needs preview","ready":"Ready","review":"Review required","running":"Running","succeeded":"Succeeded","cancelled":"Stopped","blocked":"Blocked","manual":"Manual","preview":"Dry run","details":"Details","run":"Run","stop":"Stop","edit":"Edit","duplicate":"Duplicate","remove":"Delete task","removeTitle":"Delete the task definition?","removeDesc":"Run history stays in Logs.","viewLogs":"View logs","checkConnection":"Check connection","connectionResult":"Both sample directories are available.","command":"Command","copyCommand":"Copy command","commandCopied":"Command copied.","clipboardDenied":"Select and copy the command text.","commandNote":"Sample paths are fictional. Commands copied outside the app bypass its execution locks.","close":"Close","cancel":"Cancel","save":"Save task","saveSuccess":"Task saved. Generate a new dry run before executing.","taskDuplicate":"{name} (copy)","removeSuccess":"Task deleted.","source":"Source","destination":"Destination","executionDevice":"Execution device","template":"Task template","blankTemplate":"Blank task","m3":"M3","advancedDesc":"Sync, Check, and Bisync are shown here for M3. The MVP uses add-only Copy.","samePath":"Choose a different source and destination.","emptyTasks":"No tasks match your search.","emptyLogs":"Run a sample task to see it here.","added":"Added","updated":"Updated","removed":"Deleted","conflicts":"Conflict risk","bytes":"Estimated transfer","estimate":"Sample plan","unknown":"Unknown","none":"None","previewReady":"Review the sample plan before running this task.","previewRisk":"This sample plan includes a high-risk operation. Review the destination and backups before continuing.","approve":"Review and confirm","confirmTitle":"Confirm high-risk execution","confirmDesc":"This code is valid for five minutes for this task and plan.","acknowledge":"I reviewed the changes and backup requirements.","enterCode":"Enter confirmation code","invalidCode":"Check the code and acknowledgement. If the plan changed or the code expired, generate a new dry run.","bridgeWarning":"Rclone and Syncthing track conflicts separately on bridged folders.","safetyTitle":"Execution safety","safetyDesc":"Sync Hub locks coordinate its own tasks. OneDrive, Syncthing, and other processes can still change files.","simulationNote":"This prototype uses fictional directories and simulated activity.","runStarted":"Sample run started.","runCompleted":"Sample run completed.","runStopped":"Sample run stopped.","logTime":"{value} elapsed","fileProgress":"{done} / {total} files","logOutput":"Rclone output","language":"Language","systemLanguage":"Follow system","english":"English","simplifiedChinese":"简体中文","theme":"Appearance","light":"Light","dark":"Dark","selectDirectory":"Sample directory","path":"Path","mapping":"Device mapping","readyPath":"Sample path available","workflowA":"Start remote PPT work","workflowB":"Finish remote PPT work","workflowStart":"Distribute research → update templates → send the project","workflowFinish":"Retrieve deliverables → back up work → archive results","appSchedule":"In-app scheduling","osSchedule":"OS background scheduling","appScheduleDesc":"Runs while the local service is active.","osScheduleDesc":"Starts the local service at user sign-in.","planned":"Planned","sampleSchedule":"Every 2 hours","scheduleEnabled":"Enable sample schedule","remotePolicy":"Office policy","remotePolicyDesc":"Only approved Syncthing exchanges are available on the Hong Kong office node.","remoteGateway":"Home Windows gateway","remoteGrok":"Grok Bot","remoteGatewayDesc":"Candidate execution node · Windows x64","remoteGrokDesc":"Approved workspace reference · SFTP","templates":"Public assets distribution","backup":"Active project backup","research":"Research distribution","archive":"Deliverables archive","bridge":"Grok Bot workspace","templatesDir":"Templates","pptDir":"PPT projects","backupDir":"Active backup","researchDir":"Research materials","referenceDir":"Project reference","outputDir":"Completed work","deliverablesDir":"Deliverables","workspaceDir":"Bridge workspace","remoteDir":"Remote work"},"zh-CN":{"device":"当前设备","localWorkspace":"本地工作区","navigation":"主导航","prototype":"M0 原型","languageButton":"EN","switchLanguage":"切换为英文","dashboard":"总览","tasks":"同步任务","directories":"目录管理","workflows":"组合工作流","scheduler":"定时任务","remotes":"远程节点","logs":"运行日志","settings":"系统设置","dashboardDesc":"查看当前设备的任务状态和近期运行。","tasksDesc":"在已登记目录之间传输文件，执行前先预览变更。","directoriesDesc":"将逻辑目录映射到执行设备上的实际路径。","workflowsDesc":"按依赖关系排列任务的执行顺序。","schedulerDesc":"管理触发规则，查看每条计划的运行服务。","remotesDesc":"查看执行设备和已获准引用的远端。","logsDesc":"查看历史运行、实时进度和引擎原始输出。","settingsDesc":"调整当前工作区的显示语言和外观。","newTask":"新建任务","allTasks":"全部任务","taskCount":"已配置任务","needsPreview":"待预览","successfulRuns":"成功运行","name":"任务","description":"描述","group":"分组","route":"源目录 / 目标目录","mode":"模式","status":"状态","lastRun":"最近执行","nextRun":"下次执行","actions":"操作","search":"搜索任务…","copy":"单向复制","sync":"单向镜像","bisync":"双向同步","check":"差异检查","oneWay":"单向","twoWay":"双向","compare":"比较","draft":"待预览","ready":"可执行","review":"待确认","running":"运行中","succeeded":"成功","cancelled":"已停止","blocked":"已阻止","manual":"手动","preview":"预览变更","details":"详情","run":"执行","stop":"停止","edit":"编辑","duplicate":"复制任务","remove":"删除任务","removeTitle":"删除任务定义？","removeDesc":"已有运行记录可在日志中查看。","viewLogs":"查看日志","checkConnection":"检查连接","connectionResult":"两个示例目录均可访问。","command":"命令","copyCommand":"复制命令","commandCopied":"已复制命令。","clipboardDenied":"请选中并复制命令文字。","commandNote":"所示路径均为虚构。将命令复制到本应用外执行会绕开应用执行锁。","close":"关闭","cancel":"取消","save":"保存任务","saveSuccess":"任务已保存。执行前请重新预览。","taskDuplicate":"{name}（副本）","removeSuccess":"已删除任务。","source":"源目录","destination":"目标目录","executionDevice":"执行设备","template":"任务模板","blankTemplate":"空白任务","m3":"M3","advancedDesc":"原型展示 M3 的镜像、检查和双向同步。MVP 提供仅新增的单向复制。","samePath":"请选择不同的源目录和目标目录。","emptyTasks":"没有匹配的任务。","emptyLogs":"运行一次示例任务后可在此查看记录。","added":"新增","updated":"更新","removed":"删除","conflicts":"冲突风险","bytes":"预计传输量","estimate":"示例计划","unknown":"未知","none":"无","previewReady":"请在执行前核对示例计划。","previewRisk":"示例计划包含高风险操作。继续前请核对目标和备份。","approve":"审阅并确认","confirmTitle":"确认高风险执行","confirmDesc":"确认码与当前任务和计划绑定，有效期五分钟。","acknowledge":"我已查看变更及备份要求。","enterCode":"输入确认码","invalidCode":"请检查确认码并勾选确认。计划有变或确认码过期时，请重新预览。","bridgeWarning":"Rclone 与 Syncthing 各自记录桥接目录中的冲突。","safetyTitle":"执行安全","safetyDesc":"Sync Hub 的锁只协调应用内任务。OneDrive、Syncthing 等外部进程仍可改动文件。","simulationNote":"原型只使用虚构目录和模拟运行。","runStarted":"已开始模拟运行。","runCompleted":"模拟运行已完成。","runStopped":"模拟运行已停止。","logTime":"已用时 {value}","fileProgress":"{done} / {total} 个文件","logOutput":"Rclone 输出","language":"语言","systemLanguage":"跟随系统","english":"English","simplifiedChinese":"简体中文","theme":"外观","light":"亮色","dark":"暗色","selectDirectory":"示例目录","path":"路径","mapping":"设备映射","readyPath":"示例路径可用","workflowA":"开始远程 PPT 工作","workflowB":"结束远程 PPT 工作","workflowStart":"分发研究资料 → 更新模板 → 推送项目","workflowFinish":"回收成果 → 备份活跃工作 → 归档成果","appSchedule":"应用内调度","osSchedule":"操作系统后台调度","appScheduleDesc":"仅在本地服务运行时触发。","osScheduleDesc":"在用户登录时启动本地服务。","planned":"计划中","sampleSchedule":"每 2 小时","scheduleEnabled":"启用示例定时","remotePolicy":"办公室策略","remotePolicyDesc":"香港办公室节点只通过 Syncthing 交换获准文件。","remoteGateway":"家庭 Windows 网关","remoteGrok":"Grok Bot","remoteGatewayDesc":"候选执行节点 · Windows x64","remoteGrokDesc":"已获准的示例工作区引用 · SFTP","templates":"公共资源分发","backup":"活跃项目备份","research":"研究资料分发","archive":"正式成果归档","bridge":"Grok Bot 工作区","templatesDir":"模板","pptDir":"PPT 项目","backupDir":"活跃项目备份","researchDir":"研究资料","referenceDir":"项目参考","outputDir":"已完成项目","deliverablesDir":"正式成果","workspaceDir":"桥接工作区","remoteDir":"远程工作区"}}</script>
+  <script type="module">
+const localeIds = ["en", "zh-CN"];
+const embeddedLocales = document.querySelector("[data-locales]");
+const resources = embeddedLocales ? JSON.parse(embeddedLocales.textContent) : Object.fromEntries(await Promise.all(localeIds.map(async (id) => {
+  const response = await fetch(`locales/${id}.json`);
+  return [id, await response.json()];
+})));
+
+const pages = [
+  ["dashboard", "▦"], ["tasks", "⇄"], ["directories", "◇"], ["workflows", "⑂"],
+  ["scheduler", "◷"], ["remotes", "◎"], ["logs", "▤"], ["settings", "⚙"],
+];
+const directories = [
+  ["templatesDir", "/demo/OneDrive/Templates"],
+  ["templatesDir", "/demo/Syncthing/Templates"],
+  ["pptDir", "/demo/Syncthing/PPT"],
+  ["backupDir", "/demo/OneDrive/Active-Backup/PPT"],
+  ["researchDir", "/demo/OneDrive/Research/Project"],
+  ["referenceDir", "/demo/Syncthing/Reference/Project"],
+  ["outputDir", "/demo/Syncthing/PPT/Project/output"],
+  ["deliverablesDir", "/demo/OneDrive/Deliverables/Project"],
+  ["workspaceDir", "/demo/Syncthing/Project/Agent"],
+  ["remoteDir", "demo-grok:workspace/Project"],
+];
+const templates = [
+  ["templates", 0, 1, "copy"], ["backup", 2, 3, "copy"], ["research", 4, 5, "copy"],
+  ["archive", 6, 7, "copy"], ["bridge", 8, 9, "bisync"],
+];
+
+const tasks = templates.map(([title, source, target, mode], index) => ({
+  id: String(index + 1), title, source, target, mode, rev: 1,
+  status: index === 1 ? "succeeded" : "draft",
+}));
+const runs = [{
+  taskId: "2", title: "backup", state: "succeeded", started: Date.now() - 3_600_000,
+  finished: Date.now() - 3_597_000, progress: 3, total: 3, lines: ["INFO  : Project notes.md: Copied (new)", "INFO  : Transferred: 3 / 3, 100%"],
+}];
+const modes = ["copy", "sync", "bisync", "check"];
+const dialog = document.querySelector("#dialog");
+const content = document.querySelector("#content");
+const nav = document.querySelector("#nav");
+const toast = document.querySelector("#toast");
+let languageChoice = stored("language", "system");
+let theme = stored("theme", matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+let page = "tasks";
+let search = "";
+let toastTimer;
+let scheduleNext = null;
+
+function stored(key, fallback) {
+  try {
+    return localStorage.getItem(`sync-hub-m0.${key}`) ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function remember(key, value) {
+  try {
+    localStorage.setItem(`sync-hub-m0.${key}`, value);
+  } catch {
+    // Preview remains usable when storage is disabled.
+  }
+}
+
+function currentLocale() {
+  if (localeIds.includes(languageChoice)) return languageChoice;
+  for (const rawLanguage of navigator.languages) {
+    const language = rawLanguage.toLowerCase();
+    if (/^zh-(hans|cn|sg)(-|$)/.test(language)) return "zh-CN";
+    if (/^en(-|$)/.test(language)) return "en";
+  }
+  return "en";
+}
+
+function t(key, values = {}) {
+  return resources[currentLocale()][key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
+}
+
+function html(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (char) =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+}
+
+function button(action, key, style = "", id = "") {
+  return `<button type="button" class="button ${style}" data-action="${action}" data-id="${id}">${t(key)}</button>`;
+}
+
+function heading(key, action = "") {
+  return `<div class="page-head"><div><h1>${t(key)}</h1><p>${t(key + "Desc")}</p></div>${action}</div>`;
+}
+
+function notice(title, description) {
+  return `<div class="notice"><i aria-hidden="true">i</i><div><strong>${t(title)}</strong><p>${t(description)}</p></div></div>`;
+}
+
+function badge(status) {
+  return `<span class="status ${status}"><i aria-hidden="true"></i>${t(status)}</span>`;
+}
+
+function displayName(item) {
+  return item.name ?? t(item.title);
+}
+
+function formatDate(timestamp) {
+  if (!timestamp) return "—";
+  return new Intl.DateTimeFormat(currentLocale(), {
+    month: "short", day: "numeric", hour: "2-digit", minute: "2-digit",
+  }).format(timestamp);
+}
+
+function summary() {
+  const metrics = [
+    ["taskCount", tasks.length, "⇄"], ["needsPreview", tasks.filter((task) => task.status === "draft").length, "◷"],
+    ["successfulRuns", runs.filter((run) => run.state === "succeeded").length, "✓"],
+  ];
+  return `<section class="metrics">
+    ${metrics.map(([label, value, icon]) => `<div class="metric"><div><span>${t(label)}</span>
+      <strong>${value.toLocaleString(currentLocale())}</strong></div><b aria-hidden="true">${icon}</b></div>`).join("")}
+  </section>`;
+}
+
+function taskRows() {
+  const filtered = tasks.filter((task) => [displayName(task), directories[task.source][1], directories[task.target][1]]
+    .some((value) => value.toLocaleLowerCase(currentLocale()).includes(search.toLocaleLowerCase(currentLocale()))));
+  if (!filtered.length) return `<tr><td colspan="7">${t("emptyTasks")}</td></tr>`;
+  return filtered.map((task) => {
+    const run = runs.find((record) => record.taskId === task.id);
+    const direction = { bisync: "twoWay", check: "compare" }[task.mode] ?? "oneWay";
+    const next = task.title === "templates" && scheduleNext ? formatDate(scheduleNext) : t("manual");
+    return `<tr>
+      <td class="name">${html(displayName(task))}</td>
+      <td class="path">
+        <div><span class="path-symbol" aria-label="${t("source")}">↗</span>${html(directories[task.source][1])}</div>
+        <div><span class="path-symbol" aria-label="${t("destination")}">↳</span>${html(directories[task.target][1])}</div>
+      </td>
+      <td><span class="mode">${t(task.mode)}</span><span class="direction">${t(direction)}</span></td>
+      <td>${badge(task.status)}</td>
+      <td class="time optional-column">${formatDate(run?.started)}</td>
+      <td class="time optional-column">${next}</td>
+      <td class="actions"><div class="task-buttons">${task.status === "running"
+        ? button("stop", "stop", "danger", task.id)
+        : button("preview", "preview", "text", task.id)}${button("detail", "details", "", task.id)}</div></td>
+    </tr>`;
+  }).join("");
+}
+
+function taskList() {
+  return `${heading("tasks", button("new", "newTask", "primary"))}${summary()}
+    <section class="panel">
+      <div class="panel-head"><h2>${t("allTasks")}</h2>
+        <input class="search" type="search" aria-label="${t("search")}" placeholder="${t("search")}" value="${html(search)}">
+      </div>
+      <div class="table-wrap"><table><thead><tr>
+      ${["name", "route", "mode", "status", "lastRun", "nextRun", "actions"].map((key) => {
+        const classes = ["lastRun", "nextRun"].includes(key) ? ' class="optional-column"' : "";
+        return `<th scope="col"${classes}>${t(key)}</th>`;
+      }).join("")}</tr></thead><tbody id="task-rows">${taskRows()}</tbody></table></div>
+    </section>${notice("safetyTitle", "safetyDesc")}`;
+}
+
+function panel(title, body) {
+  return `<section class="panel"><div class="panel-head"><h2>${t(title)}</h2></div><div class="detail">${body}</div></section>`;
+}
+
+function article(title, description, extra = "") {
+  return `<article><div class="simple-row"><div><h3>${title}</h3><p>${description}</p></div>${extra}</div></article>`;
+}
+
+function runHistory(taskId) {
+  const visible = taskId ? runs.filter((run) => run.taskId === taskId) : runs;
+  if (!visible.length) return `<p class="section-desc">${t("emptyLogs")}</p>`;
+  return visible.map((run) => `<article>
+    <div class="simple-row"><div><h3>${html(displayName(run))}</h3><p>${formatDate(run.started)}</p></div>${badge(run.state)}</div>
+    <p>${t("fileProgress", { done: run.progress, total: run.total })} · ${t("logTime", {
+      value: Intl.NumberFormat(currentLocale(), { style: "unit", unit: "second" }).format(Math.round(((run.finished ?? Date.now()) - run.started) / 1000)),
+    })}</p>
+    <progress value="${run.progress}" max="${run.total}" aria-label="${t("fileProgress", { done: run.progress, total: run.total })}"></progress>
+    <pre aria-label="${t("logOutput")}"><code>${html(run.lines.join("\n"))}</code></pre>
+  </article>`).join("");
+}
+
+function setting(key, values, value) {
+  return `<label class="field">${t(key)}<select data-setting="${key}">${values.map(([id, label]) =>
+    `<option value="${id}" ${id === value ? "selected" : ""}>${t(label)}</option>`).join("")}</select></label>`;
+}
+
+const pageViews = {
+  tasks: taskList,
+  dashboard: () => `${heading("dashboard")}${summary()}${panel("logs", runHistory())}`,
+  directories: () => `${heading("directories")}${panel("mapping", directories.map(([label, path]) =>
+    article(t(label), html(path), `<span class="status ready">${t("readyPath")}</span>`)).join(""))}`,
+  workflows: () => `${heading("workflows")}${panel("workflows",
+    article(t("workflowA"), t("workflowStart"), badge("planned"))
+    + article(t("workflowB"), t("workflowFinish"), badge("planned")))}`,
+  scheduler: () => `${heading("scheduler")}${panel("scheduler", article(t("appSchedule"), t("appScheduleDesc"))
+    + article(t("osSchedule"), t("osScheduleDesc"), badge("planned"))
+    + article(t("templates"), t("sampleSchedule"), `<label class="check-line"><input type="checkbox" data-setting="schedule" ${scheduleNext ? "checked" : ""}>${t("scheduleEnabled")}</label>`))}`,
+  remotes: () => `${heading("remotes")}${panel("remotes", article(t("remoteGateway"), t("remoteGatewayDesc"))
+    + article(t("remoteGrok"), t("remoteGrokDesc")))}${notice("remotePolicy", "remotePolicyDesc")}`,
+  logs: () => `${heading("logs")}${panel("logs", runHistory())}`,
+  settings: () => `${heading("settings")}${panel("settings",
+    setting("language", [["system", "systemLanguage"], ["en", "english"], ["zh-CN", "simplifiedChinese"]], languageChoice)
+    + setting("theme", [["light", "light"], ["dark", "dark"]], theme))}${notice("prototype", "simulationNote")}`,
+};
+
+function render() {
+  document.documentElement.lang = currentLocale();
+  document.documentElement.dataset.theme = theme;
+  document.title = `${t(page)} · Sync Hub`;
+  document.querySelectorAll("[data-key]").forEach((node) => { node.textContent = t(node.dataset.key); });
+  document.querySelector("#crumb").textContent = t(page);
+  const languageButton = document.querySelector("[data-action=language]");
+  languageButton.textContent = t("languageButton");
+  languageButton.setAttribute("aria-label", t("switchLanguage"));
+  nav.setAttribute("aria-label", t("navigation"));
+  nav.innerHTML = pages.map(([key, icon]) => `<a href="#${key}" ${page === key ? 'aria-current="page"' : ""}>
+    <span class="nav-icon" aria-hidden="true">${icon}</span>${t(key)}</a>`).join("");
+  content.innerHTML = pageViews[page]();
+}
+
+function navigate() {
+  const route = location.hash.slice(1);
+  page = Object.hasOwn(pageViews, route) ? route : "tasks";
+  render();
+}
+
+function showDialog(title, body, subtitle = "", kind = "") {
+  dialog.dataset.kind = kind;
+  dialog.innerHTML = `<header class="dialog-head"><div><h2 id="dialog-title">${t(title)}</h2>
+    ${subtitle ? `<p>${html(subtitle)}</p>` : ""}</div>
+    <button class="icon-button" type="button" data-action="close" aria-label="${t("close")}">×</button></header>${body}`;
+  dialog.setAttribute("aria-labelledby", "dialog-title");
+  if (!dialog.open) dialog.showModal();
+  dialog.querySelector("input:not([type=hidden]), select, [data-action=close]")?.focus();
+}
+
+function tell(key) {
+  clearTimeout(toastTimer);
+  toast.textContent = t(key);
+  toastTimer = setTimeout(() => { toast.textContent = ""; }, 3600);
+}
+
+function formField(key, input) {
+  return `<label class="field">${t(key)}${input}</label>`;
+}
+
+function fieldOptions(options, active) {
+  return options.map(([id, label]) => `<option value="${id}" ${String(active) === String(id) ? "selected" : ""}>${html(label)}</option>`).join("");
+}
+
+function editTask(task) {
+  const directoryOptions = directories.map(([label, path], index) => [index, `${t(label)} · ${path}`]);
+  const routeField = (key, id, index) => formField(key,
+    `<select name="${id}">${fieldOptions(directoryOptions, index)}</select>`);
+  showDialog(task ? "edit" : "newTask", `<form id="task-form">
+    <input type="hidden" name="id" value="${task?.id ?? ""}">
+    ${task ? "" : formField("template", `<select name="template">${fieldOptions(
+      [["", t("blankTemplate")], ...templates.map(([label], index) => [index, t(label)])], "",
+    )}</select>`)}
+    ${formField("name", `<input name="name" value="${html(task ? displayName(task) : "")}" required maxlength="90">`)}
+    <div class="form-grid">
+    ${formField("description", `<input name="description" value="${html(task?.description)}" maxlength="240">`)}
+    ${formField("group", `<input name="group" value="${html(task?.group)}" maxlength="60">`)}
+    ${routeField("source", "source", task?.source ?? 0)}
+    ${routeField("destination", "target", task?.target ?? 1)}
+    ${formField("mode", `<select name="mode">${fieldOptions(modes.map((mode) => [mode, t(mode)]), task?.mode ?? "copy")}</select>`)}
+    ${formField("executionDevice", `<input value="${t("device")}" readonly>`)}
+    </div><p class="section-desc">${t("advancedDesc")}</p>
+    <div class="dialog-actions">${button("close", "cancel")}<button class="button primary">${t("save")}</button></div>
+  </form>`, "", "form");
+}
+
+function taskCommand(task, preview = false) {
+  const literal = (value) => "'" + value.replaceAll("'", "'\\''") + "'";
+  const args = [task.mode, literal(directories[task.source][1]), literal(directories[task.target][1])];
+  if (task.mode === "copy") args.push("--ignore-existing");
+  if (preview && task.mode !== "check") args.push("--dry-run");
+  return ["rclone", ...args].join(" ");
+}
+
+function showCommand(task) {
+  showDialog("command", `<pre><code>${html(taskCommand(task))}</code></pre>
+    <p class="section-desc">${t("commandNote")}</p>
+    <div class="dialog-actions">${button("command-copy", "copyCommand", "primary", task.id)}</div>`, displayName(task));
+}
+
+function showDetails(task) {
+  const pathInfo = `<dl><dt>${t("source")}</dt><dd>${html(directories[task.source][1])}</dd>
+    <dt>${t("destination")}</dt><dd>${html(directories[task.target][1])}</dd>
+    <dt>${t("executionDevice")}</dt><dd>${t("device")}</dd></dl>`;
+  showDialog("details", `${pathInfo}${badge(task.status)}
+    ${task.mode === "bisync" ? notice("safetyTitle", "bridgeWarning") : ""}
+    <div class="dialog-actions">
+      ${button("connect", "checkConnection", "", task.id)}${button("command", "command", "", task.id)}
+      ${button("task-logs", "viewLogs", "", task.id)}
+      ${task.status === "running" ? button("stop", "stop", "danger", task.id) :
+        button("preview", "preview", "primary", task.id) + button("edit", "edit", "", task.id)
+        + button("duplicate", "duplicate", "", task.id) + button("delete-review", "remove", "danger", task.id)}
+    </div>`, displayName(task));
+}
+
+function showPreview(task) {
+  const highRisk = ["sync", "bisync"].includes(task.mode);
+  const plan = { id: crypto.randomUUID(), rev: task.rev, highRisk };
+  task.plan = plan;
+  task.status = highRisk ? "review" : "ready";
+  const stats = [
+    ["added", task.mode === "check" ? "—" : "3"], ["updated", task.mode === "copy" ? "0" : "—"],
+    ["removed", task.mode === "sync" ? "1" : task.mode === "bisync" ? t("unknown") : "0"],
+    ["conflicts", task.mode === "bisync" ? t("unknown") : t("none")],
+    ["bytes", task.mode === "copy" ? "12.4 MiB" : t("unknown")], ["status", t("estimate")],
+  ];
+  render();
+  showDialog("preview", `<div class="preview-grid">${stats.map(([key, value]) =>
+    `<div>${t(key)}<strong>${value}</strong></div>`).join("")}</div>
+    <pre><code>${html(taskCommand(task, true))}</code></pre>
+    <p class="section-desc">${t(highRisk ? "previewRisk" : "previewReady")}</p>
+    ${task.mode === "bisync" ? notice("safetyTitle", "bridgeWarning") : ""}
+    <div class="dialog-actions">${button("close", "cancel")}${highRisk
+      ? button("confirm", "approve", "primary", task.id) : button("run", "run", "primary", task.id)}</div>`, displayName(task));
+}
+
+function confirmRisk(task) {
+  const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 900000 + 100000);
+  task.approval = { code, plan: task.plan.id, expires: performance.now() + 300_000 };
+  showDialog("confirmTitle", `<form id="confirm-form">
+    <input type="hidden" name="id" value="${task.id}">
+    <p class="section-desc">${t("confirmDesc")} <code class="confirm-code">${code}</code></p>
+    <p><label class="check-line"><input type="checkbox" name="acknowledge" required>${t("acknowledge")}</label></p>
+    ${formField("enterCode", '<input name="code" inputmode="numeric" pattern="[0-9]{6}" required maxlength="6">')}
+    <div class="dialog-actions">${button("close", "cancel")}<button class="button primary">${t("run")}</button></div>
+  </form>`, displayName(task));
+}
+
+function finishRun(task, run, state) {
+  clearInterval(run.timer);
+  run.state = state;
+  run.finished = Date.now();
+  task.status = state;
+  run.lines.push(state === "succeeded" ? "INFO  : Transfer completed" : "NOTICE: Run cancelled");
+  refreshRun();
+  tell(state === "succeeded" ? "runCompleted" : "runStopped");
+}
+
+function refreshRun() {
+  if (page === "logs" || page === "dashboard") {
+    const logPanel = content.querySelector(".detail");
+    if (logPanel) logPanel.innerHTML = runHistory();
+  } else if (page === "tasks") {
+    content.querySelector("#task-rows").innerHTML = taskRows();
+    const metrics = content.querySelector(".metrics");
+    metrics.outerHTML = summary();
+  }
+  if (dialog.open && dialog.dataset.kind === "logs") {
+    dialog.querySelector(".detail").innerHTML = runHistory(dialog.dataset.taskId);
+  }
+}
+
+function startRun(task) {
+  if (!task.plan || task.plan.rev !== task.rev || task.status === "running") return;
+  task.plan = null;
+  task.approval = null;
+  task.status = "running";
+  const run = {
+    taskId: task.id, title: task.title, name: task.name, state: "running", started: Date.now(),
+    progress: 0, total: 3, lines: ["INFO  : Starting sample run"],
+  };
+  runs.unshift(run);
+  dialog.close();
+  refreshRun();
+  tell("runStarted");
+  run.timer = setInterval(() => {
+    run.progress++;
+    run.lines.push(`INFO  : Checks: ${run.progress} / ${run.total}`);
+    if (run.progress === run.total) {
+      finishRun(task, run, "succeeded");
+    } else {
+      refreshRun();
+    }
+  }, 950);
+}
+
+function stopRun(task) {
+  const run = runs.find((record) => record.taskId === task.id && record.state === "running");
+  if (!run) return;
+  if (dialog.open) dialog.close();
+  finishRun(task, run, "cancelled");
+}
+
+const actions = {
+  language: () => {
+    languageChoice = currentLocale() === "en" ? "zh-CN" : "en";
+    remember("language", languageChoice);
+    render();
+  },
+  new: () => editTask(),
+  edit: (task) => editTask(task),
+  detail: (task) => showDetails(task),
+  close: () => dialog.close(),
+  preview: (task) => showPreview(task),
+  run: (task) => { if (!task.plan?.highRisk) startRun(task); },
+  stop: (task) => stopRun(task),
+  connect: (task) => showDialog("checkConnection", notice("status", "connectionResult"), displayName(task)),
+  command: (task) => showCommand(task),
+  "command-copy": async (task) => {
+    try {
+      await navigator.clipboard.writeText(taskCommand(task));
+      tell("commandCopied");
+    } catch {
+      tell("clipboardDenied");
+    }
+  },
+  "task-logs": (task) => {
+    dialog.dataset.taskId = task.id;
+    showDialog("logs", `<section class="detail">${runHistory(task.id)}</section>`, displayName(task), "logs");
+  },
+  confirm: (task) => confirmRisk(task),
+  duplicate: (task) => {
+    tasks.push({ ...task, id: crypto.randomUUID(), name: t("taskDuplicate", { name: displayName(task) }),
+      rev: 1, plan: null, approval: null, status: "draft" });
+    dialog.close();
+    search = "";
+    render();
+    tell("saveSuccess");
+  },
+  "delete-review": (task) => showDialog("removeTitle", `<p>${t("removeDesc")}</p>
+    <div class="dialog-actions">${button("close", "cancel")}${button("delete", "remove", "danger", task.id)}</div>`, displayName(task)),
+  delete: (task) => {
+    tasks.splice(tasks.indexOf(task), 1);
+    dialog.close();
+    render();
+    tell("removeSuccess");
+  },
+};
+
+document.addEventListener("click", (event) => {
+  const control = event.target.closest("[data-action]");
+  if (!control) return;
+  actions[control.dataset.action]?.(tasks.find((task) => task.id === control.dataset.id));
+});
+
+document.addEventListener("input", (event) => {
+  if (!event.target.matches(".search")) return;
+  search = event.target.value;
+  document.querySelector("#task-rows").innerHTML = taskRows();
+});
+
+document.addEventListener("change", (event) => {
+  const field = event.target;
+  if (field.dataset.setting === "language") {
+    languageChoice = field.value;
+    remember("language", languageChoice);
+    render();
+    content.querySelector('[data-setting="language"]').focus();
+  } else if (field.dataset.setting === "theme") {
+    theme = field.value;
+    remember("theme", theme);
+    render();
+    content.querySelector('[data-setting="theme"]').focus();
+  } else if (field.dataset.setting === "schedule") {
+    scheduleNext = field.checked ? Date.now() + 7_200_000 : null;
+  } else if (field.name === "template" && field.value !== "") {
+    const [label, source, target, mode] = templates[Number(field.value)];
+    field.form.elements.namedItem("name").value = t(label);
+    field.form.elements.source.value = source;
+    field.form.elements.target.value = target;
+    field.form.elements.mode.value = mode;
+  }
+});
+
+document.addEventListener("submit", (event) => {
+  const formId = event.target.getAttribute("id");
+  if (!["task-form", "confirm-form"].includes(formId)) return;
+  event.preventDefault();
+  const values = Object.fromEntries(new FormData(event.target));
+  const task = tasks.find((item) => item.id === values.id);
+  if (formId === "confirm-form") {
+    const approval = task?.approval;
+    if (!approval || approval.code !== values.code || approval.plan !== task.plan?.id
+      || approval.expires < performance.now() || !values.acknowledge) {
+      tell("invalidCode");
+      return;
+    }
+    startRun(task);
+    return;
+  }
+  if (!values.name.trim()) {
+    event.target.elements.namedItem("name").focus();
+    return;
+  }
+  if (values.source === values.target) {
+    tell("samePath");
+    return;
+  }
+  const data = {
+    name: values.name.trim(), description: values.description, group: values.group,
+    source: Number(values.source), target: Number(values.target), mode: values.mode,
+    rev: (task?.rev ?? 0) + 1, status: "draft", plan: null, approval: null,
+  };
+  if (task) Object.assign(task, data);
+  else tasks.push({ id: crypto.randomUUID(), ...data });
+  search = "";
+  dialog.close();
+  render();
+  tell("saveSuccess");
+});
+
+window.addEventListener("hashchange", navigate);
+window.addEventListener("languagechange", render);
+navigate();
+</script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="#tasks"><span class="brand-icon" aria-hidden="true">⇄</span><span>Sync Hub</span></a>
+      <nav id="nav"></nav>
+      <div class="sidebar-end">
+        <span class="device-icon" aria-hidden="true">▣</span>
+        <div><strong data-key="device"></strong><small data-key="localWorkspace"></small></div>
+      </div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <p class="breadcrumb"><span data-key="localWorkspace"></span><span aria-hidden="true">/</span><strong id="crumb"></strong></p>
+        <div class="top-actions">
+          <span class="prototype-label"><i></i><span data-key="prototype"></span></span>
+          <button class="quiet globe" type="button" data-action="language"></button>
+        </div>
+      </header>
+      <div class="content" id="content"></div>
+    </main>
+  </div>
+  <dialog id="dialog"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

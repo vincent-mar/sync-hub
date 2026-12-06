@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Sync Hub">
+  <title>Sync Hub</title>
+  <link rel="stylesheet" href="styles.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="#tasks"><span class="brand-icon" aria-hidden="true">⇄</span><span>Sync Hub</span></a>
+      <nav id="nav"></nav>
+      <div class="sidebar-end">
+        <span class="device-icon" aria-hidden="true">▣</span>
+        <div><strong data-key="device"></strong><small data-key="localWorkspace"></small></div>
+      </div>
+    </aside>
+    <main>
+      <header class="topbar">
+        <p class="breadcrumb"><span data-key="localWorkspace"></span><span aria-hidden="true">/</span><strong id="crumb"></strong></p>
+        <div class="top-actions">
+          <span class="prototype-label"><i></i><span data-key="prototype"></span></span>
+          <button class="quiet globe" type="button" data-action="language"></button>
+        </div>
+      </header>
+      <div class="content" id="content"></div>
+    </main>
+  </div>
+  <dialog id="dialog"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

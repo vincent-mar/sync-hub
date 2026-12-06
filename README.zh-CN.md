@@ -1,0 +1,26 @@
+# Sync Hub
+
+本地优先的 Rclone 文件传输管理器。在指定执行设备上管理经选定的 OneDrive、Syncthing 文件夹和获准的 SFTP 工作区。
+
+[English](README.md)
+
+## M0 原型
+
+用现代浏览器打开 [prototype/preview.html](prototype/preview.html)。八个页面均采用虚构数据，可试用任务编辑、预览和确认、模拟执行和日志、中英文和亮暗主题。修改示例任务或运行模拟会保留到本次页面会话结束。浏览器允许本地存储时，保存语言和主题。
+
+原型没有连接 Rclone。路径和引擎输出均是示例，请勿用示例指令处理真实目录。编辑原型源码后运行 `python3 prototype/build-preview.py` 更新离线原型。
+
+## M0 交付
+
+| 内容 | 文件 |
+| --- | --- |
+| 需求和 MVP 范围 | [产品需求](docs/PRD.md) |
+| 选型、架构和双语 | [架构设计](docs/architecture.md) |
+| 数据模型和任务结构 | [数据库设计](docs/database.md) |
+| 安全和恢复 | [安全设计](docs/security-and-recovery.md) |
+| macOS 与 Windows 安装和发布 | [打包设计](docs/packaging.md) · [macOS 指南](docs/install-macos.md) · [Windows 指南](docs/install-windows.md) |
+| 阶段交付与验证 | [实施及验收](docs/implementation-plan.md) · [进度报告](docs/progress-report.md) |
+| 操作说明 | [中文操作手册](docs/user-guide-zh-CN.md) · [English user guide](docs/user-guide-en.md) |
+| 变更记录 | [CHANGELOG](CHANGELOG.md) |
+
+M0 建议使用本地环回 FastAPI 服务、原生 JavaScript、SQLite 和 Rclone CLI。MVP 提议支持本机目录的手动、仅新增 Copy。M1 须在确认 M0 方案后开始。原生平台支持以安装验收为准。
