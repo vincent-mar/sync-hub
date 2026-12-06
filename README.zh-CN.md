@@ -4,6 +4,10 @@
 
 [English](README.md)
 
+## M1 本机引擎
+
+Python 3.11+ 引擎支持保存和复用本机路径、检查端点、预览及执行仅新增 Copy、查看日志。本机使用 macOS ARM64 和 Rclone 1.76.0 验收。操作见 [M1 隔离体验](docs/user-guide-zh-CN.md#m1-隔离体验)。
+
 ## M0 原型
 
 用现代浏览器打开 [prototype/preview.html](prototype/preview.html)。八个页面均采用虚构数据，可试用任务编辑、预览和确认、模拟执行和日志、中英文和亮暗主题。修改示例任务或运行模拟会保留到本次页面会话结束。浏览器允许本地存储时，保存语言和主题。

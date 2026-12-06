@@ -1,5 +1,11 @@
 # Changelog / 变更记录
 
+## M1 · 2026-12-07
+
+- Added reusable path presets and drag-to-preview with a keyboard alternative in the offline GUI.
+- Added the local Rclone engine, SQLite registry, guarded dry run, atomic add-only publication, cancellation, and redacted logs.
+- Verified Unicode and special names, stale plans, external collisions, credential filters, and configuration isolation with temporary fixtures.
+
 ## M0 · 2026-12-07
 
 - Added the product, architecture, data model, safety, localization, and release proposals.

@@ -15,3 +15,21 @@ Run results, connectivity, and paths are fictional. Do not run prototype command
 ## Proposed MVP steps
 
 Once the execution engine and task UI ship, register local folders, create an add-only Copy task, generate a dry run, and execute or stop the run. View the outcome in Logs. A preview is required before the first write. Existing target files with differences block the write. Review the directory mapping and generate a new plan if you change the task. See the [safety and recovery design](security-and-recovery.md).
+
+## M1 engine walkthrough
+
+In the prototype, use **Directories → Add path** to save a sample address. Reuse it in any task selector. In **Details**, drag the source folder onto the target to open a preview after the animation. Clicking the target or using **Dry run** works with a keyboard. The preview contains the separate Run action.
+
+The CLI requires Python 3.11+ and Rclone 1.76.0. The example uses its own temporary directory. The staging workspace and target must share a volume for atomic publication. Replace `PLAN_ID` with the identifier returned by preview.
+
+```bash
+trial=$(mktemp -d)
+mkdir "$trial/source" "$trial/target"
+printf 'demo\n' > "$trial/source/Research notes.txt"
+python3.11 -m synchub --state "$trial/app" preset-set source "$trial/source"
+python3.11 -m synchub --state "$trial/app" preset-set target "$trial/target"
+python3.11 -m synchub --state "$trial/app" preview source target
+python3.11 -m synchub --state "$trial/app" run PLAN_ID
+```
+
+With the same `--state`, use `presets`, `check source target`, `runs`, or `logs ID`. Press Ctrl+C to stop a terminal run. The recorded Rclone commands refer to per-run temporary files and support diagnostics. The offline prototype and M1 CLI run independently.

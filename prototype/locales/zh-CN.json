@@ -151,5 +151,18 @@
   "outputDir": "已完成项目",
   "deliverablesDir": "正式成果",
   "workspaceDir": "桥接工作区",
-  "remoteDir": "远程工作区"
+  "remoteDir": "远程工作区",
+  "pathPresets": "预设路径",
+  "newPreset": "添加路径",
+  "editPreset": "编辑路径",
+  "presetName": "路径名称",
+  "presetPath": "本地路径或远端地址",
+  "savePreset": "保存路径",
+  "presetSaved": "路径已保存。",
+  "presetDuplicate": "已有预设使用此地址。",
+  "presetInvalid": "请输入路径名称和地址。",
+  "dragHint": "把源文件夹拖到目标文件夹上，也可以直接点击预览。",
+  "dropTarget": "拖到这里预览",
+  "dropSent": "正在打开预览",
+  "presetDesc": "保存一次地址，即可在任务中重复选用。原型只在当前浏览器保存示例。"
 }

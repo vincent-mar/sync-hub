@@ -52,6 +52,8 @@ flowchart LR
 
 解析任务 → 检查能力、路径和过滤 → 用 Dry Run 与端点检查生成计划 → 按风险确认 → 获取执行锁 → 在锁内复查 → 执行获准的计划 → 写入日志和结果 → 释放锁。低风险也需要首次人工 Dry Run 和当前计划。详细安全规则见[安全与恢复](security-and-recovery.md)。
 
+M1 使用 SQLite 保存具名本地路径预设、计划与运行索引。Rclone 对校验过的文件清单在独立工作区执行 Dry Run 和暂存 Copy；校验暂存文件与目标计划后，逐个利用同卷硬链接原子发布。目标已有同名路径时系统调用失败。日志保留实际子进程命令，绑定当次隔离工作区。M2 在此基础上接入 Web 界面。
+
 接口前缀 `/api/v1`。读资源包括 `GET /tasks`、`/directories`、`/runs/{id}` 及 `/bootstrap`。写接口包括 `POST /tasks`、`POST /tasks/{id}/connection-checks`、`POST /tasks/{id}/previews`、`POST /tasks/{id}/runs` 与 `POST /runs/{id}/stop`。修改定义需要版本前置条件，执行请求具备幂等键，并返回运行或预览 ID。事件流 `GET /runs/{id}/events` 使用已认证同源 SSE，可从 `Last-Event-ID` 回放。断线先重连，历史超过保留范围时通过快照恢复。进度由可证实的 Rclone JSON 日志或统计解析，合同测试涵盖实际支持的版本。错误结构为稳定 `code`、`params` 和可选 `diagnostic_id`。
 
 服务固定监听 `127.0.0.1`，使用随机端口。启动器创建一次性随机引导票据，经 URL fragment 交给同源页面并立即清理，再用严格 Host 和 Origin 校验创建内存会话。状态变更要求同源、会话和 CSRF 令牌。HTTP 回环 cookie 使用 HttpOnly 和 SameSite=Strict，cookie 名含实例标识；每次 API 请求还须精确匹配回环 Host/端口，敏感响应禁缓存。SSE 同源 Cookie 认证，端口和 Origin 边界同样受校验。保持禁用 CORS，资源本地打包、严格 CSP、禁外部导航及 iframe，日志及文件名用纯文本渲染。此模型防网页误调用、跨站及 DNS rebinding；同一 OS 账户下的恶意进程不在此边界。业务服务密钥不得出现在启动日志。

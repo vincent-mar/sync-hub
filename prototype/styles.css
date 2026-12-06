@@ -176,3 +176,26 @@ input[type="checkbox"] { min-height: auto; }
   .page-head .button { margin-top: 12px; }
   .form-grid { grid-template-columns: 1fr; }
 }
+
+.transfer-guide { margin-block: 15px; }
+.transfer-route { display: grid; grid-template-columns: 1fr 38px 1fr; gap: 8px; align-items: stretch; margin-bottom: 10px; }
+.route-end { display: flex; flex-direction: column; align-items: center; min-width: 0; gap: 5px; padding: 16px 9px; border-radius: 11px; border: 1px solid var(--border); background: var(--muted-surface); color: var(--text); text-align: center; }
+.route-end > span:not(.folder) { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.source-end[data-draggable="true"] { cursor: grab; user-select: none; touch-action: none; }
+.source-end[data-draggable="true"]:active { cursor: grabbing; }
+.destination-end:not(:disabled):hover, .transfer-route.drag-over .destination-end { border-color: var(--primary); background: var(--selected); }
+.destination-end small { color: var(--primary); font-weight: 650; }
+.route-arrow { display: grid; place-items: center; color: var(--primary); font-weight: 680; font-size: 27px; }
+.folder { position: relative; display: block; width: 38px; height: 26px; margin: 6px auto 5px; border-radius: 4px; background: #876df0; box-shadow: inset 0 -2px 0 #432c9d60; }
+.folder::before { position: absolute; inset: -4px auto auto 0; width: 18px; height: 7px; border-radius: 4px 4px 0 0; background: inherit; content: ""; }
+.destination-end .folder { background: #6291e5; box-shadow: inset 0 -2px 0 #255ba260; }
+.route-status { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--muted); }
+.transfer-route.dropping .folder { animation: folder-settle 260ms ease both; }
+.transfer-route.dropping .route-arrow { animation: route-advance 260ms ease both; }
+@keyframes folder-settle { 45% { transform: translateY(-5px) scale(1.08); } }
+@keyframes route-advance { 55% { transform: translateX(7px); opacity: .55; } }
+@media (prefers-reduced-motion: reduce) {
+  .transfer-route.dropping .folder, .transfer-route.dropping .route-arrow { animation: none; }
+}
+
+.folder-ghost { position: fixed; z-index: 1; margin: 0; transform: translate(-50%, -50%); pointer-events: none; opacity: .84; }

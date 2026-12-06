@@ -21,6 +21,10 @@ const directories = [
   ["workspaceDir", "/demo/Syncthing/Project/Agent"],
   ["remoteDir", "demo-grok:workspace/Project"],
 ];
+const builtInDirectoryCount = directories.length;
+const savedPaths = loadPresets();
+directories.push(...savedPaths);
+
 const templates = [
   ["templates", 0, 1, "copy"], ["backup", 2, 3, "copy"], ["research", 4, 5, "copy"],
   ["archive", 6, 7, "copy"], ["bridge", 8, 9, "bisync"],
@@ -60,6 +64,20 @@ function remember(key, value) {
   } catch {
     // Preview remains usable when storage is disabled.
   }
+}
+
+function loadPresets() {
+  try {
+    return JSON.parse(stored("path-presets", "[]")).filter((preset) =>
+      Array.isArray(preset) && preset.length === 2 && preset.every((part) => typeof part === "string"));
+  } catch {
+    return [];
+  }
+}
+
+function directoryName(index) {
+  const [label] = directories[index];
+  return index < builtInDirectoryCount ? t(label) : label;
 }
 
 function currentLocale() {
@@ -187,8 +205,11 @@ function setting(key, values, value) {
 const pageViews = {
   tasks: taskList,
   dashboard: () => `${heading("dashboard")}${summary()}${panel("logs", runHistory())}`,
-  directories: () => `${heading("directories")}${panel("mapping", directories.map(([label, path]) =>
-    article(t(label), html(path), `<span class="status ready">${t("readyPath")}</span>`)).join(""))}`,
+  directories: () => `${heading("directories", button("preset-new", "newPreset", "primary"))}
+    ${panel("pathPresets", `<p class="section-desc">${t("presetDesc")}</p>`
+      + directories.map(([, path], index) => article(html(directoryName(index)), html(path),
+        index < builtInDirectoryCount ? `<span class="status ready">${t("readyPath")}</span>`
+          : button("preset-edit", "edit", "", index))).join(""))}`,
   workflows: () => `${heading("workflows")}${panel("workflows",
     article(t("workflowA"), t("workflowStart"), badge("planned"))
     + article(t("workflowB"), t("workflowFinish"), badge("planned")))}`,
@@ -249,7 +270,7 @@ function fieldOptions(options, active) {
 }
 
 function editTask(task) {
-  const directoryOptions = directories.map(([label, path], index) => [index, `${t(label)} · ${path}`]);
+  const directoryOptions = directories.map(([, path], index) => [index, `${directoryName(index)} · ${path}`]);
   const routeField = (key, id, index) => formField(key,
     `<select name="${id}">${fieldOptions(directoryOptions, index)}</select>`);
   showDialog(task ? "edit" : "newTask", `<form id="task-form">
@@ -284,17 +305,88 @@ function showCommand(task) {
     <div class="dialog-actions">${button("command-copy", "copyCommand", "primary", task.id)}</div>`, displayName(task));
 }
 
+function presetForm(index) {
+  const existing = directories[index];
+  showDialog(existing ? "editPreset" : "newPreset", `<form id="preset-form">
+    <input type="hidden" name="slot" value="${existing ? index : ""}">
+    ${formField("presetName", `<input name="label" maxlength="90" required value="${html(existing?.[0])}">`)}
+    ${formField("presetPath", `<input name="path" maxlength="480" required value="${html(existing?.[1])}">`)}
+    <div class="dialog-actions">${button("close", "cancel")}<button class="button primary">${t("savePreset")}</button></div>
+  </form>`);
+}
+
+function savePreset(form, values) {
+  const index = values.slot === "" ? directories.length : Number(values.slot);
+  const path = values.path.trim();
+  const label = values.label.trim();
+  if (!path || !label) {
+    tell("presetInvalid");
+    return;
+  }
+  if (directories.some(([, value], slot) => value === path && slot !== index)) {
+    tell("presetDuplicate");
+    return;
+  }
+  directories[index] = [label, path];
+  remember("path-presets", JSON.stringify(directories.slice(builtInDirectoryCount)));
+  for (const task of tasks) {
+    if (task.status !== "running" && [task.source, task.target].includes(index)) {
+      task.rev++;
+      task.plan = null;
+      task.approval = null;
+      task.status = "draft";
+    }
+  }
+  form.closest("dialog").close();
+  render();
+  tell("presetSaved");
+}
+
+function transferRoute(task) {
+  const active = task.status !== "running";
+  return `<div class="transfer-guide">
+    <div class="transfer-route" data-transfer-route="${task.id}">
+      <div class="route-end source-end" data-draggable="${active}">
+        <span class="folder" aria-hidden="true"></span>
+        <strong>${t("source")}</strong>
+        <span>${html(directories[task.source][1])}</span>
+      </div>
+      <div class="route-arrow" aria-hidden="true">${task.mode === "bisync" ? "⇄" : "→"}</div>
+      <button type="button" class="route-end destination-end" data-action="route-preview" data-id="${task.id}" ${active ? "" : "disabled"}>
+        <span class="folder" aria-hidden="true"></span>
+        <strong>${t("destination")}</strong>
+        <span>${html(directories[task.target][1])}</span>
+        ${active ? `<small>${t("dropTarget")}</small>` : ""}
+      </button>
+    </div>
+    <p class="section-desc">${active ? t("dragHint") : t("running")}</p>
+  </div>`;
+}
+
+function animatePreview(task) {
+  const route = dialog.querySelector("[data-transfer-route]");
+  if (!route || route.classList.contains("dropping") || task.status === "running") return;
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    showPreview(task);
+    return;
+  }
+  route.classList.remove("dragging", "drag-over");
+  route.classList.add("dropping");
+  route.parentElement.querySelector(".section-desc").textContent = t("dropSent");
+  setTimeout(() => {
+    if (dialog.open && route.isConnected) showPreview(task);
+  }, 260);
+}
+
 function showDetails(task) {
-  const pathInfo = `<dl><dt>${t("source")}</dt><dd>${html(directories[task.source][1])}</dd>
-    <dt>${t("destination")}</dt><dd>${html(directories[task.target][1])}</dd>
-    <dt>${t("executionDevice")}</dt><dd>${t("device")}</dd></dl>`;
-  showDialog("details", `${pathInfo}${badge(task.status)}
+  showDialog("details", `${transferRoute(task)}
+    <p class="route-status">${t("executionDevice")} · ${t("device")} ${badge(task.status)}</p>
     ${task.mode === "bisync" ? notice("safetyTitle", "bridgeWarning") : ""}
     <div class="dialog-actions">
       ${button("connect", "checkConnection", "", task.id)}${button("command", "command", "", task.id)}
       ${button("task-logs", "viewLogs", "", task.id)}
       ${task.status === "running" ? button("stop", "stop", "danger", task.id) :
-        button("preview", "preview", "primary", task.id) + button("edit", "edit", "", task.id)
+        button("route-preview", "preview", "primary", task.id) + button("edit", "edit", "", task.id)
         + button("duplicate", "duplicate", "", task.id) + button("delete-review", "remove", "danger", task.id)}
     </div>`, displayName(task));
 }
@@ -398,6 +490,9 @@ const actions = {
   detail: (task) => showDetails(task),
   close: () => dialog.close(),
   preview: (task) => showPreview(task),
+  "route-preview": (task) => animatePreview(task),
+  "preset-new": () => presetForm(),
+  "preset-edit": (_, control) => presetForm(Number(control.dataset.id)),
   run: (task) => { if (!task.plan?.highRisk) startRun(task); },
   stop: (task) => stopRun(task),
   connect: (task) => showDialog("checkConnection", notice("status", "connectionResult"), displayName(task)),
@@ -436,8 +531,54 @@ const actions = {
 document.addEventListener("click", (event) => {
   const control = event.target.closest("[data-action]");
   if (!control) return;
-  actions[control.dataset.action]?.(tasks.find((task) => task.id === control.dataset.id));
+  actions[control.dataset.action]?.(tasks.find((task) => task.id === control.dataset.id), control);
 });
+
+let folderDrag;
+
+dialog.addEventListener("pointerdown", (event) => {
+  const source = event.target.closest('.source-end[data-draggable="true"]');
+  if (!source || event.button !== 0 || !event.isPrimary) return;
+  const route = source.closest("[data-transfer-route]");
+  source.setPointerCapture(event.pointerId);
+  folderDrag = { source, route, pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+});
+
+dialog.addEventListener("pointermove", (event) => {
+  const drag = folderDrag;
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  if (!drag.ghost && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) > 10) {
+    drag.ghost = drag.source.querySelector(".folder").cloneNode();
+    drag.ghost.classList.add("folder-ghost");
+    drag.route.append(drag.ghost);
+    drag.route.classList.add("dragging");
+  }
+  if (!drag.ghost) return;
+  drag.ghost.style.left = `${event.clientX}px`;
+  drag.ghost.style.top = `${event.clientY}px`;
+  drag.route.classList.toggle("drag-over", overDestination(event, drag.route));
+});
+
+function overDestination(event, route) {
+  const box = route.querySelector(".destination-end").getBoundingClientRect();
+  return event.clientX >= box.left && event.clientX <= box.right
+    && event.clientY >= box.top && event.clientY <= box.bottom;
+}
+
+function finishDrag(event) {
+  const drag = folderDrag;
+  if (!drag || event.pointerId !== drag.pointerId) return;
+  folderDrag = null;
+  drag.ghost?.remove();
+  drag.route.classList.remove("dragging", "drag-over");
+  if (event.type === "pointerup" && drag.ghost && overDestination(event, drag.route)) {
+    animatePreview(tasks.find((task) => task.id === drag.route.dataset.transferRoute));
+  }
+}
+
+dialog.addEventListener("pointerup", finishDrag);
+dialog.addEventListener("pointercancel", finishDrag);
+dialog.addEventListener("lostpointercapture", finishDrag);
 
 document.addEventListener("input", (event) => {
   if (!event.target.matches(".search")) return;
@@ -470,9 +611,13 @@ document.addEventListener("change", (event) => {
 
 document.addEventListener("submit", (event) => {
   const formId = event.target.getAttribute("id");
-  if (!["task-form", "confirm-form"].includes(formId)) return;
+  if (!["task-form", "confirm-form", "preset-form"].includes(formId)) return;
   event.preventDefault();
   const values = Object.fromEntries(new FormData(event.target));
+  if (formId === "preset-form") {
+    savePreset(event.target, values);
+    return;
+  }
   const task = tasks.find((item) => item.id === values.id);
   if (formId === "confirm-form") {
     const approval = task?.approval;

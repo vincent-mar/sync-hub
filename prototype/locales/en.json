@@ -151,5 +151,18 @@
   "outputDir": "Completed work",
   "deliverablesDir": "Deliverables",
   "workspaceDir": "Bridge workspace",
-  "remoteDir": "Remote work"
+  "remoteDir": "Remote work",
+  "pathPresets": "Saved paths",
+  "newPreset": "Add path",
+  "editPreset": "Edit path",
+  "presetName": "Path name",
+  "presetPath": "Local path or remote address",
+  "savePreset": "Save path",
+  "presetSaved": "Path saved.",
+  "presetDuplicate": "A saved path already uses this address.",
+  "presetInvalid": "Enter a path name and address.",
+  "dragHint": "Drag the source folder to the destination, or select Preview.",
+  "dropTarget": "Drop here to preview",
+  "dropSent": "Opening preview",
+  "presetDesc": "Save an address once and select it in any task. The prototype stores these examples on this browser only."
 }

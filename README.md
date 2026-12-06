@@ -4,6 +4,10 @@ A local-first desktop manager for Rclone file transfer tasks. Sync Hub is design
 
 [简体中文](README.zh-CN.md)
 
+## M1 local engine
+
+The Python 3.11+ engine can save and reuse local path presets, verify endpoints, preview and run add-only Copy, and show execution logs. Testing used Rclone 1.76.0 on macOS ARM64. See the [M1 isolated walkthrough](docs/user-guide-en.md#m1-engine-walkthrough).
+
 ## M0 prototype
 
 Open [prototype/preview.html](prototype/preview.html) in a modern browser. It includes fictional sample data for all eight views and supports task editing, the dry-run and confirmation flow, simulated execution and logs, language switching, and light/dark themes. Task changes and simulated runs last for the current page session. Language and theme are saved where browser storage is available.
