@@ -33,3 +33,22 @@ python3.11 -m synchub --state "$trial/app" --language zh-CN run PLAN_ID
 ```
 
 使用相同的 `--state` 可运行 `presets`、`check source target`、`runs` 或 `logs ID`。终端运行期间用 Ctrl+C 停止。历史和日志保存在应用状态目录。预览和执行记录中的命令引用当次临时文件，仅用于诊断。原型和 M1 终端引擎分别运行。
+
+## M2 浏览器界面
+
+在项目目录安装 `requirements-web.txt`。以下启动示例限制目录选择器在独立的临时目录内浏览。建议用单独的 Python 虚拟环境安装依赖。
+
+```bash
+python3.11 -m pip install -r requirements-web.txt
+trial=$(mktemp -d)
+mkdir "$trial/源目录" "$trial/目标目录"
+printf 'demo\n' > "$trial/源目录/研究资料.txt"
+python3.11 -m synchub.web --state "$trial/app" --browse-root "$trial"
+```
+
+1. 用启动器打开的本地链接建立会话。在“目录管理”添加两个路径，可浏览选择，也可输入测试目录的绝对路径。每个预设使用稳定 ID，例如 `source` 和 `target`。
+2. 在“同步任务”选择这两个预设。任务详情中把源文件夹拖到目标，或点击“预览变更”。结果包含预计新增和同名冲突；有冲突时无法执行。
+3. 审阅清单后选择“执行复制”。可从运行界面停止，在“运行日志”查看记录。关闭标签页后可从任务页重新查看本地服务中仍在运行的任务。
+4. 在“系统设置”选择语言和主题。重新启动后将恢复已保存的偏好和任务。
+
+当前浏览器版本仍采用本机、手动、仅新增 Copy。目录预设和本机状态保存在指定的应用数据目录。

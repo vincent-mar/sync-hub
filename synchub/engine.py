@@ -93,7 +93,7 @@ class Engine:
             self.state.save_plan(plan)
             return plan
 
-    def run(self, plan_id, *, on_event=None):
+    def run(self, plan_id, *, on_event=None, stop_requested=lambda: False):
         with self.state.lock():
             self.state.recover_runs(self.clock())
             plan = self.state.plan(plan_id)
@@ -120,7 +120,7 @@ class Engine:
             self.state.claim_run(run)
             try:
                 with open(self.state.log_path(run["id"]), "x", encoding="utf-8") as log:
-                    self.transfer(run, plan, source, target, additions, log, on_event)
+                    self.transfer(run, plan, source, target, additions, log, on_event, stop_requested)
                 run["state"] = "succeeded"
             except KeyboardInterrupt:
                 run.update(state="cancelled", code="cancelled")
@@ -135,12 +135,18 @@ class Engine:
                 self.state.save_run(run)
             return run
 
-    def transfer(self, run, plan, source, target, additions, log, on_event):
+    def transfer(self, run, plan, source, target, additions, log, on_event, stop_requested):
+        def check_stop():
+            if stop_requested():
+                raise KeyboardInterrupt
+
         def emit(event):
+            check_stop()
             append(log, event)
             if on_event:
                 on_event(event)
 
+        check_stop()
         if not additions:
             emit({"type": "status", "code": "no_changes"})
             return
@@ -164,6 +170,7 @@ class Engine:
                     raise Blocked("stage_mismatch")
             with open_root(target) as root_fd:
                 for entry in additions:
+                    check_stop()
                     verify_root(target)
                     publish_file(work / "stage" / entry.path, root_fd, target.device, relative_parts(entry.path))
                     run["published"] += 1

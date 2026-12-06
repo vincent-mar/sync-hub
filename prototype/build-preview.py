@@ -5,7 +5,9 @@ from pathlib import Path
 root = Path(__file__).resolve().parent
 template = (root / "index.html").read_text(encoding="utf-8")
 style = (root / "styles.css").read_text(encoding="utf-8")
+shared = (root / "folder-drag.js").read_text(encoding="utf-8").removeprefix("export ")
 script = (root / "app.js").read_text(encoding="utf-8")
+script = shared + script.removeprefix('import { bindFolderDrag } from "./folder-drag.js";')
 resources = {
     path.stem: json.loads(path.read_text(encoding="utf-8"))
     for path in sorted((root / "locales").glob("*.json"))

@@ -36,5 +36,11 @@
   "unknown_id": "找不到该预览或日志记录。",
   "unknown_preset": "找不到该路径预设。",
   "unsafe_root": "所选目录范围过大或属于受保护目录。",
-  "unsupported_file": "发现非普通文件。"
+  "unsupported_file": "发现非普通文件。",
+  "changed_task": "任务已被其他操作修改，请刷新后重试。",
+  "invalid_host": "请求地址与本机实例不符。",
+  "invalid_origin": "请求并非来自当前本机界面。",
+  "session_required": "请从启动器重新打开 Sync Hub 并建立会话。",
+  "csrf_required": "请刷新本机界面后再修改。",
+  "request_conflict": "此请求 ID 已用于其他操作。"
 }

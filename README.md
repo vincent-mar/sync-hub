@@ -4,6 +4,10 @@ A local-first desktop manager for Rclone file transfer tasks. Sync Hub is design
 
 [简体中文](README.zh-CN.md)
 
+## M2 local interface
+
+Install the web dependencies with `python3.11 -m pip install -r requirements-web.txt`, then run `python3.11 -m synchub.web` from the project root. See the [browser walkthrough](docs/user-guide-en.md#m2-browser-walkthrough) for an isolated setup. The interface authenticates a loopback session and saves tasks, path presets, language, and appearance to local SQLite.
+
 ## M1 local engine
 
 The Python 3.11+ engine can save and reuse local path presets, verify endpoints, preview and run add-only Copy, and show execution logs. Testing used Rclone 1.76.0 on macOS ARM64. See the [M1 isolated walkthrough](docs/user-guide-en.md#m1-engine-walkthrough).
@@ -27,4 +31,4 @@ The prototype contains no Rclone integration. File paths and engine output are e
 | Walkthrough | [English user guide](docs/user-guide-en.md) · [中文操作手册](docs/user-guide-zh-CN.md) |
 | Changes | [Changelog](CHANGELOG.md) |
 
-M0 proposes a Python/FastAPI service on loopback, a plain JavaScript UI, SQLite, and Rclone CLI. The proposed MVP covers manual, add-only local Copy. M1 requires approval of the M0 design. Native platform support will be reported after installation testing.
+M0 proposes a Python/FastAPI service on loopback, a plain JavaScript UI, SQLite, and Rclone CLI. The proposed MVP covers manual, add-only local Copy. The M2 implementation follows the M0 architecture proposal. Native platform support will be reported after installation testing.

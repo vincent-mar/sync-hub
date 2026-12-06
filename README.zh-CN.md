@@ -4,6 +4,10 @@
 
 [English](README.md)
 
+## M2 本地界面
+
+从项目根目录运行 `python3.11 -m pip install -r requirements-web.txt` 安装依赖，再运行 `python3.11 -m synchub.web`。隔离体验步骤见 [M2 浏览器界面](docs/user-guide-zh-CN.md#m2-浏览器界面)。界面使用经过认证的环回会话，任务、预设路径、语言及外观保存在本机 SQLite。
+
 ## M1 本机引擎
 
 Python 3.11+ 引擎支持保存和复用本机路径、检查端点、预览及执行仅新增 Copy、查看日志。本机使用 macOS ARM64 和 Rclone 1.76.0 验收。操作见 [M1 隔离体验](docs/user-guide-zh-CN.md#m1-隔离体验)。
@@ -27,4 +31,4 @@ Python 3.11+ 引擎支持保存和复用本机路径、检查端点、预览及�
 | 操作说明 | [中文操作手册](docs/user-guide-zh-CN.md) · [English user guide](docs/user-guide-en.md) |
 | 变更记录 | [CHANGELOG](CHANGELOG.md) |
 
-M0 建议使用本地环回 FastAPI 服务、原生 JavaScript、SQLite 和 Rclone CLI。MVP 提议支持本机目录的手动、仅新增 Copy。M1 须在确认 M0 方案后开始。原生平台支持以安装验收为准。
+M0 建议使用本地环回 FastAPI 服务、原生 JavaScript、SQLite 和 Rclone CLI。MVP 提议支持本机目录的手动、仅新增 Copy。M2 已按该方案接入本机执行引擎。原生平台支持以安装验收为准。

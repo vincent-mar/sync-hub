@@ -1,0 +1,157 @@
+"""In-process ASGI acceptance checks using isolated local directories."""
+
+from contextlib import ExitStack
+from pathlib import Path
+import shutil
+import tempfile
+from threading import Event
+import time
+import unittest
+from unittest.mock import patch
+from uuid import uuid4
+
+from synchub.state import State
+
+try:
+    from starlette.testclient import TestClient
+    from synchub.web.server import create_app
+except ImportError:
+    TestClient = None
+
+
+@unittest.skipIf(TestClient is None, "Install the web requirements and HTTPX to test M2.")
+class WebTest(unittest.TestCase):
+    port = 37123
+    origin = f"http://127.0.0.1:{port}"
+    ticket = "fixture-one-time-ticket"
+
+    def setUp(self):
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        self.stack = stack
+        self.root = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="synchub-web-"))).resolve()
+        self.source = self.root / "source"
+        self.target = self.root / "target"
+        self.source.mkdir()
+        self.target.mkdir()
+        self.state = State(self.root / "private-state")
+        self.client = self.open_client()
+
+    def open_client(self):
+        app = create_app(self.state, port=self.port, ticket=self.ticket, browse_root=self.root)
+        return self.stack.enter_context(TestClient(app, base_url=self.origin))
+
+    def enter(self, client=None):
+        client = client or self.client
+        response = client.post("/api/v1/session", json={"ticket": self.ticket}, headers={"Origin": self.origin})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("HttpOnly", response.headers["set-cookie"])
+        self.assertIn("SameSite=strict", response.headers["set-cookie"])
+        return {"Origin": self.origin, "X-Sync-Hub-CSRF": response.json()["csrf"]}
+
+    def write(self, path, body, *, method="POST"):
+        response = self.client.request(method, f"/api/v1/{path}", json=body, headers=self.headers)
+        self.assertLess(response.status_code, 300, response.text)
+        return response.json()
+
+    def setup_task(self):
+        self.headers = self.enter()
+        self.write("presets", {"id": "source", "path": str(self.source)})
+        self.write("presets", {"id": "target", "path": str(self.target)})
+        return self.write("tasks", {"source": "source", "target": "target", "name": "交付资料 & notes"})
+
+    def wait_job(self, id):
+        for _ in range(150):
+            job = self.client.get(f"/api/v1/jobs/{id}").json()
+            if job["state"] != "running":
+                return job
+            time.sleep(0.02)
+        self.fail("Job did not settle")
+
+    def test_loopback_ticket_origin_host_and_csrf(self):
+        self.assertEqual(self.client.get("/").status_code, 200)
+        self.assertIn("frame-ancestors 'none'", self.client.get("/").headers["content-security-policy"])
+        self.assertEqual(self.client.get("/assets/app.js").status_code, 200)
+        for name in ("styles.css", "folder-drag.js", "en.json", "errors-zh-CN.json"):
+            self.assertEqual(self.client.get(f"/assets/{name}").status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/bootstrap").status_code, 401)
+        self.assertEqual(self.client.get("/", headers={"Host": "example.invalid"}).status_code, 403)
+        self.assertEqual(self.client.post("/api/v1/session", json={"ticket": self.ticket}).status_code, 403)
+        headers = self.enter()
+        self.assertEqual(self.client.get("/api/v1/bootstrap").status_code, 200)
+        self.assertEqual(self.client.get("/api/v1/bootstrap", headers={"Origin": "https://example.invalid"}).status_code, 403)
+        self.assertEqual(self.client.post("/api/v1/session", json={"ticket": self.ticket}, headers=headers).status_code, 401)
+        no_csrf = self.client.post("/api/v1/presets", json={}, headers={"Origin": self.origin})
+        self.assertEqual(no_csrf.json()["code"], "csrf_required")
+
+    def test_presets_preferences_archive_and_reopen(self):
+        task = self.setup_task()
+        folders = self.client.get("/api/v1/folders").json()
+        self.assertEqual(str(self.root), folders["current"])
+        self.assertEqual(409, self.client.get("/api/v1/folders", params={"path": str(self.root.parent)}).status_code)
+        self.write("preferences", {"language": "zh-CN", "theme": "dark"}, method="PUT")
+        second = self.open_client()
+        self.enter(second)
+        bootstrap = second.get("/api/v1/bootstrap").json()
+        self.assertEqual({"language": "zh-CN", "theme": "dark"}, bootstrap["preferences"])
+        self.assertEqual(task, bootstrap["tasks"][0])
+        self.assertEqual({"source", "target"}, {p["id"] for p in bootstrap["presets"]})
+        self.write(f"tasks/{task['id']}/archive", {"revision": task["revision"]})
+        self.assertEqual([], self.client.get("/api/v1/bootstrap").json()["tasks"])
+
+    @unittest.skipUnless(shutil.which("rclone"), "Requires Rclone.")
+    def test_real_preview_copy_logs_and_idempotent_request(self):
+        task = self.setup_task()
+        fixture = self.source / "交付 & report.txt"
+        fixture.write_bytes(b"example")
+        base = f"tasks/{task['id']}"
+        self.write(f"{base}/check", {"revision": task["revision"]})
+        preview = self.write(f"{base}/preview", {"revision": task["revision"]})
+        plan = self.wait_job(preview["id"])["data"]
+        self.assertEqual([], list(self.target.iterdir()))
+        self.assertEqual(fixture.name, plan["additions"][0]["path"])
+        body = {"revision": task["revision"], "plan_id": plan["id"], "request_id": str(uuid4())}
+        job = self.write(f"{base}/run", body)
+        self.assertEqual(job, self.write(f"{base}/run", body))
+        result = self.wait_job(job["id"])
+        self.assertEqual("succeeded", result["state"], result)
+        self.assertEqual(b"example", (self.target / fixture.name).read_bytes())
+        run = self.client.get("/api/v1/runs").json()[0]
+        self.assertEqual(task["name"], run["task_name"])
+        logs = self.client.get(f"/api/v1/logs/{run['id']}").json()["events"]
+        self.assertTrue(any(event["type"] == "published" for event in logs))
+
+    @unittest.skipUnless(shutil.which("rclone"), "Requires Rclone.")
+    def test_edit_discards_previous_plan(self):
+        task = self.setup_task()
+        base = f"tasks/{task['id']}"
+        preview = self.write(f"{base}/preview", {"revision": 1})
+        plan = self.wait_job(preview["id"])["data"]
+        updated = self.write(base, {"name": "Edited", "source": "source", "target": "target", "revision": 1}, method="PUT")
+        self.assertEqual(2, updated["revision"])
+        response = self.client.post(f"/api/v1/{base}/run", headers=self.headers, json={
+            "revision": 2, "plan_id": plan["id"], "request_id": str(uuid4()),
+        })
+        self.assertEqual("changed_plan", response.json()["code"])
+
+    @unittest.skipUnless(shutil.which("rclone"), "Requires Rclone.")
+    def test_stop_reaches_active_engine_job(self):
+        task = self.setup_task()
+        base = f"tasks/{task['id']}"
+        preview = self.write(f"{base}/preview", {"revision": 1})
+        plan = self.wait_job(preview["id"])["data"]
+        running = Event()
+
+        def block_call(engine, plan_id, *, on_event, stop_requested):
+            running.set()
+            for _ in range(100):
+                if stop_requested():
+                    return {"state": "cancelled", "code": "cancelled"}
+                time.sleep(0.01)
+            raise AssertionError("Stop was not delivered")
+
+        with patch("synchub.web.server.Engine.run", new=block_call):
+            started = self.write(f"{base}/run", {"revision": 1, "plan_id": plan["id"], "request_id": str(uuid4())})
+            self.assertTrue(running.wait(2))
+            self.write(f"jobs/{started['id']}/stop", {})
+            self.assertEqual("cancelled", self.wait_job(started["id"])["state"])

@@ -36,5 +36,11 @@
   "unknown_id": "The requested plan or log was not found.",
   "unknown_preset": "The requested path preset was not found.",
   "unsafe_root": "The selected directory is too broad or protected.",
-  "unsupported_file": "A non-regular file was found."
+  "unsupported_file": "A non-regular file was found.",
+  "changed_task": "Another change updated this task. Refresh and try again.",
+  "invalid_host": "This request does not address the local instance.",
+  "invalid_origin": "The request is not from this local interface.",
+  "session_required": "Reopen Sync Hub from the launcher to start a session.",
+  "csrf_required": "Refresh the local interface before making changes.",
+  "request_conflict": "This request ID was already used for another operation."
 }

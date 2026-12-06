@@ -33,3 +33,22 @@ python3.11 -m synchub --state "$trial/app" run PLAN_ID
 ```
 
 With the same `--state`, use `presets`, `check source target`, `runs`, or `logs ID`. Press Ctrl+C to stop a terminal run. The recorded Rclone commands refer to per-run temporary files and support diagnostics. The offline prototype and M1 CLI run independently.
+
+## M2 browser walkthrough
+
+Use Python 3.11+ and Rclone 1.76.0. Install `requirements-web.txt` in a dedicated virtual environment. This example confines the directory picker to a temporary test workspace.
+
+```bash
+python3.11 -m pip install -r requirements-web.txt
+trial=$(mktemp -d)
+mkdir "$trial/source" "$trial/target"
+printf 'demo\n' > "$trial/source/Research notes.txt"
+python3.11 -m synchub.web --state "$trial/app" --browse-root "$trial"
+```
+
+1. Open the link produced by the launcher. In **Directories**, save the two test paths under stable IDs such as `source` and `target`. Browse or enter the absolute paths.
+2. In **Sync Tasks**, create a task using the saved paths. Drag the source folder to the target in **Details**, or select **Dry run**. Review the additions and any existing target conflicts.
+3. Select **Run Copy** after reviewing the plan. Stop from the execution dialog or inspect the result in **Logs**. A task that is still running can be reopened from the task list.
+4. Set language and appearance in **Settings**. Tasks and preferences persist when the service restarts.
+
+The current browser interface performs manual, local, add-only Copy. Presets and history remain in the application's private data directory.

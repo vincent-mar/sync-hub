@@ -1,5 +1,11 @@
 # Changelog / 变更记录
 
+## M2 · 2026-12-07
+
+- Connected the bilingual loopback UI to the local Copy engine.
+- Added SQLite task definitions and preferences, a constrained directory picker, and authenticated previews, execution, stop, and logs.
+- Reused the drag-to-preview interaction and added tests for session isolation, persistence, stale plans, and idempotent runs.
+
 ## M1 · 2026-12-07
 
 - Added reusable path presets and drag-to-preview with a keyboard alternative in the offline GUI.
