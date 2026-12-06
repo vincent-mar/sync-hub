@@ -1,0 +1,9 @@
+"starting" = "正在启动 Sync Hub…";
+"stopped" = "Sync Hub 的本地服务未能启动。请退出后重新打开。";
+"quit" = "退出 Sync Hub";
+"edit" = "编辑";
+"undo" = "撤销";
+"cut" = "剪切";
+"copy" = "拷贝";
+"paste" = "粘贴";
+"select_all" = "全选";

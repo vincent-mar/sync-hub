@@ -88,7 +88,7 @@ def error(code, status):
     return JSONResponse({"code": code}, status_code=status)
 
 
-def create_app(state, *, port, ticket, browse_root):
+def create_app(state, *, port, ticket, browse_root, rclone_binary=None):
     host = f"127.0.0.1:{port}"
     origin = f"http://{host}"
     cookie_name = f"synchub_{secrets.token_hex(8)}"
@@ -239,7 +239,7 @@ def create_app(state, *, port, ticket, browse_root):
     @app.post("/api/v1/tasks/{id}/check")
     def check(id: str, body: RevisionInput):
         task = current_task(id, body.revision)
-        return Engine(state).check(task["source"], task["target"])
+        return Engine(state, binary=rclone_binary).check(task["source"], task["target"])
 
     @app.post("/api/v1/tasks/{id}/preview")
     def preview(id: str, body: RevisionInput):
@@ -247,12 +247,12 @@ def create_app(state, *, port, ticket, browse_root):
 
         def work(emit, stop):
             if task["mode"] == "sync":
-                plan = GuardedSync(state).preview_mirror(
+                plan = GuardedSync(state, binary=rclone_binary).preview_mirror(
                     task["source"], task["target"], max_count=task["max_delete_count"],
                     max_percent=task["max_delete_percent"], stop_requested=stop,
                 )
             else:
-                plan = Engine(state).preview(task["source"], task["target"])
+                plan = Engine(state, binary=rclone_binary).preview(task["source"], task["target"])
             store.preview(task, plan)
             return plan
 
@@ -263,7 +263,7 @@ def create_app(state, *, port, ticket, browse_root):
         task = current_task(id, body.revision)
 
         def work(emit, stop):
-            comparison = Engine(state).compare(
+            comparison = Engine(state, binary=rclone_binary).compare(
                 task["source"], task["target"], on_event=emit, stop_requested=stop,
             )
             store.attach_comparison(id, comparison["plan_id"])
@@ -276,7 +276,7 @@ def create_app(state, *, port, ticket, browse_root):
         task = current_task(id, body.revision)
 
         def work(emit, stop):
-            return BisyncPreview(state).rehearse(
+            return BisyncPreview(state, binary=rclone_binary).rehearse(
                 task["source"], task["target"], on_event=emit, stop_requested=stop,
             )
 
@@ -293,7 +293,7 @@ def create_app(state, *, port, ticket, browse_root):
         if task["mode"] != "sync":
             raise Blocked("mode_mismatch")
         scope = scope_for(task, body.plan_id)
-        return GuardedSync(state).issue(body.plan_id, approvals, scope, reviewed=body.reviewed)
+        return GuardedSync(state, binary=rclone_binary).issue(body.plan_id, approvals, scope, reviewed=body.reviewed)
 
     @app.post("/api/v1/tasks/{id}/run")
     def run(id: str, body: RunInput):
@@ -304,11 +304,11 @@ def create_app(state, *, port, ticket, browse_root):
 
         def work(emit, stop):
             if task["mode"] == "sync":
-                return GuardedSync(state).run_mirror(
+                return GuardedSync(state, binary=rclone_binary).run_mirror(
                     body.plan_id, approvals, scope, body.challenge_id, body.code,
                     on_event=emit, stop_requested=stop,
                 )
-            return Engine(state).run(body.plan_id, on_event=emit, stop_requested=stop)
+            return Engine(state, binary=rclone_binary).run(body.plan_id, on_event=emit, stop_requested=stop)
 
         key = safe_id(body.request_id)
         return jobs.start("run", id, work, key=key, binding=(id, body.revision, body.plan_id, body.challenge_id))
@@ -324,12 +324,12 @@ def create_app(state, *, port, ticket, browse_root):
 
     @app.post("/api/v1/runs/{id}/recovery")
     def recovery_preview(id: str, body: RecoveryInput):
-        return Recovery(state).preview_recovery(id, body.target)
+        return Recovery(state, binary=rclone_binary).preview_recovery(id, body.target)
 
     @app.post("/api/v1/recovery/{id}/run")
     def recovery_run(id: str, body: RecoveryRunInput):
         def work(emit, stop):
-            return Recovery(state).run_recovery(id, on_event=emit, stop_requested=stop)
+            return Recovery(state, binary=rclone_binary).run_recovery(id, on_event=emit, stop_requested=stop)
 
         return jobs.start("restore", id, work, key=safe_id(body.request_id), binding=("restore", id))
 

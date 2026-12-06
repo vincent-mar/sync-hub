@@ -31,3 +31,11 @@ PyInstaller 的发布产物随平台构建。onedir 便于处理依赖、运用�
 卸载先停止应用管理的后台注册和进程，再删除应用文件及快捷方式。默认保留用户数据。显式清理须展示实际路径、确认用户意图、检查标记与边界，并只移除 Sync Hub 所属应用数据；外部同步目录、用户 Rclone 配置及用户独立备份由用户自行管理。macOS 登录项和 Windows Task Scheduler 项按用户可撤销，由同一运行器管理。办公室按企业 IT 批准方式部署，任何受限依赖使用已批准来源。
 
 [Apple Service Management](https://developer.apple.com/documentation/servicemanagement/) · [Windows Task Scheduler](https://learn.microsoft.com/windows/win32/taskschd/task-scheduler-start-page)
+
+## 0.3.0 桌面预览实装
+
+提前交付 macOS 预览。构建使用系统 Clang 和 WKWebView 启动器，封装可重定位 Python 3.11、资源和已固定版本的 Rclone。这样桌面预览不依赖额外的 Python GUI 封装库，保留同一套本地环回服务。构建脚本在实际架构上检测每个原生二进制，最低系统要求取这些依赖的最大值。运行时配置和日志与程序包分开。
+
+构建入口为 `packaging/macos/build.py`。构建机需要对应架构的可重定位 Python 3.11、Clang 和授权分发的 Rclone。默认将构建物放在 `dist`，包括 App、DMG、ZIP 和 SHA-256。GitHub 工作流按架构下载并核验 Rclone，生成并测试两个 macOS 架构的预览包，然后上传 Actions Artifacts。发布时可从已经通过构建验收的产物中选出对应安装包，签名、公证后附加到 GitHub Release。
+
+[Apple 分发签名与磁盘镜像](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution) · [GitHub Actions Artifacts](https://docs.github.com/en/actions/tutorials/store-and-share-data) · [GitHub Releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases)

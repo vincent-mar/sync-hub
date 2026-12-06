@@ -2,26 +2,28 @@
 
 ## 简体中文
 
-**当前可体验 M0 原型。** 用现代浏览器直接打开 [离线原型](../prototype/preview.html)，无需安装 Sync Hub、Python 或 Rclone。需要验证或重新生成原型时，使用本机 Python 运行 `python3 prototype/build-preview.py`。
+### 桌面预览包
 
-**M5 和 M7 安装流程设计**
+选择与你的架构匹配的 DMG。在 Finder 打开镜像，把 `Sync Hub.app` 拖入可写的 Applications 目录，在 Finder 双击启动。也可以解压 ZIP 后打开 App。包内置 Python 和 Rclone，界面在原生窗口中打开。初次体验请另建两处临时目录。
 
-1. 选择对应 Apple Silicon（ARM64）或 Intel（x86_64）的版本。M5 提供 `install-macos.sh` 检测架构与依赖，所缺依赖由用户确认安装。用 `start-macos.sh` 启动源码安装版。
-2. 正式 M7 版本打开对应架构的已签名、公证 DMG。将 `Sync Hub.app` 拖到用户可写的 Applications 目录，再从 Finder 启动。正式包计划自带 Python 与 Rclone。
-3. 首启按系统语言，可在设置中切换中英文。后台运行是单独的用户登录选项，界面展示启用状态。
-4. 更新前完成或停止任务。替换应用后，保留任务、数据库和运行日志。卸载先关闭后台选项，再移除 App。默认保留用户数据，可从应用显示的实际路径单独清理应用数据。
+本机编译的 ARM64 预览包最低系统为 macOS 26.0，已经在 macOS 26.2 上通过应用与归档校验。该版本使用临时签名，正式分发仍需要 Apple Developer ID 签名及公证。macOS 数据保存在当前用户的 Application Support 中，替换 App 可保留任务、数据库和日志。卸载时退出应用后移除 App，数据可另外清理。
 
-目标平台须通过实际安装测试后列入支持矩阵。当前 M0 仅对本机环境和浏览器原型做验证，原生包未构建。详见[发布设计](packaging.md)。
+### 获取 GitHub 编译产物
+
+在 [GitHub Actions](https://github.com/vincent-mar/sync-hub/actions/workflows/build-macos.yml) 打开成功的 **Build macOS preview** 运行，点击对应架构的 Artifact 下载 DMG、ZIP 和 SHA-256 文件。GitHub Releases 中的 Assets 是附于某个版本的长期下载文件，待选择并发布该版本后可从 Releases 下载。流程会为 Intel 和 Apple Silicon 各自编译及验收，平台通过后再列入支持范围。
+
+源码预览和完整打包规划分别见[离线原型](../prototype/preview.html)和[发布设计](packaging.md)。
 
 ## English
 
-**Available in M0.** Open the [offline prototype](../prototype/preview.html) in a modern browser. It requires no Sync Hub, Python, or Rclone installation. To rebuild the standalone HTML from its sources, use `python3 prototype/build-preview.py`.
+### Desktop preview
 
-**Proposed M5 and M7 installation**
+Choose the DMG for your architecture. Open it, drag `Sync Hub.app` to a writable Applications folder, and open it in Finder. You can also unpack the ZIP and open the app. The bundle includes Python and Rclone and opens the interface in a native window. Use temporary directories for an initial trial.
 
-1. Select the Apple Silicon (ARM64) or Intel (x86_64) build. The M5 `install-macos.sh` script will detect architecture and dependencies, then ask before installing missing dependencies. Run the source installation with `start-macos.sh`.
-2. For M7, open the signed, notarized DMG for your architecture, drag `Sync Hub.app` to a writable Applications directory, and open it in Finder. Release builds are planned to bundle Python and Rclone.
-3. The app defaults to the system UI language. Switch between English and simplified Chinese in Settings. The at-login background mode is optional and has its own status in the app.
-4. Finish or stop runs before updating. Replace the application to update while preserving tasks, the database, and logs. To uninstall, turn off login startup and remove the app. User data is retained by default and can be explicitly removed from the path shown in Settings.
+The local ARM64 bundle requires macOS 26.0 or newer and was checked on macOS 26.2. It uses ad hoc signing. Public distribution still requires Apple Developer ID signing and notarization. Replacing the app preserves settings, task history, and logs under your user's Application Support directory. To uninstall, quit and remove the app. Data can be removed separately.
 
-Platform support depends on installation tests. M0 covers environment and browser prototype checks. See [packaging design](packaging.md).
+### GitHub build downloads
+
+Open a successful **Build macOS preview** run in [GitHub Actions](https://github.com/vincent-mar/sync-hub/actions/workflows/build-macos.yml). Download the artifact for your architecture to get the DMG, ZIP and SHA-256 files. Assets under GitHub Releases are files attached to a published version. The workflow builds and checks Intel and Apple Silicon independently.
+
+See the [offline prototype](../prototype/preview.html) and the [packaging design](packaging.md).

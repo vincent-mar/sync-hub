@@ -4,6 +4,10 @@ A local-first desktop manager for Rclone file transfer tasks. Sync Hub is design
 
 [简体中文](README.zh-CN.md)
 
+## macOS desktop preview
+
+The DMG and ZIP bundle Python, Rclone, and a native macOS window. See the [installation and GitHub download guide](docs/install-macos.md).
+
 ## M3 guarded local mirror
 
 A local Sync task can preview additions, overwrites, and removals. Apply it with a one-time, five-minute confirmation after reviewing both deletion limits. Sync Hub retains verified versions and can restore them to a separate empty preset. Use the [M3 test walkthrough](docs/user-guide-en.md#m3-guarded-mirror-and-recovery). Bisync currently provides an initialization rehearsal on disposable replicas.

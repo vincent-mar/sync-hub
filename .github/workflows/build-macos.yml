@@ -1,0 +1,89 @@
+name: Build macOS preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-macos.yml'
+      - 'packaging/macos/**'
+      - 'synchub/**'
+      - 'prototype/**'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: macOS ${{ matrix.arch }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            arch: arm64
+            rclone_arch: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+            rclone_arch: amd64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
+          enable-cache: false
+      - name: Bundle the application
+        env:
+          BUILD_ARCH: ${{ matrix.arch }}
+          RCLONE_ARCH: ${{ matrix.rclone_arch }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/sync-hub-build"
+          build_inputs="$RUNNER_TEMP/sync-hub-build"
+
+          uv python install 3.11.15
+          build_python=$(uv python find --managed-python 3.11.15)
+          uv pip install --python "$build_python" --target "$build_inputs/deps" \
+            --only-binary :all: -r packaging/macos/requirements.txt
+
+          release="rclone-v1.76.0-osx-$RCLONE_ARCH"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://downloads.rclone.org/v1.76.0/$release.zip" -o "$build_inputs/$release.zip"
+          curl --fail --silent --show-error --location --retry 3 \
+            https://downloads.rclone.org/v1.76.0/SHA256SUMS -o "$build_inputs/Rclone-SHA256SUMS"
+          (
+            cd "$build_inputs"
+            awk -v file="$release.zip" '$2 == file || $2 == "*" file { print }' Rclone-SHA256SUMS > archive.sha256
+            test -s archive.sha256
+            shasum -a 256 -c archive.sha256
+            unzip -q "$release.zip"
+          )
+          curl --fail --silent --show-error --location --retry 3 \
+            https://raw.githubusercontent.com/rclone/rclone/v1.76.0/COPYING -o "$build_inputs/Rclone-COPYING"
+          "$build_python" packaging/macos/build.py --arch "$BUILD_ARCH" --dependencies "$build_inputs/deps" \
+            --rclone "$build_inputs/$release/rclone" --rclone-license "$build_inputs/Rclone-COPYING"
+      - name: Verify the disk image and local service
+        run: |
+          set -euo pipefail
+          (cd dist && shasum -a 256 -c ./*.sha256)
+          disk=$(find dist -maxdepth 1 -name '*.dmg' -print)
+          mount_dir=$(mktemp -d "$RUNNER_TEMP/synchub-mounted.XXXXXX")
+          hdiutil attach "$disk" -readonly -nobrowse -mountpoint "$mount_dir"
+          trap 'hdiutil detach "$mount_dir"' EXIT
+          codesign --verify --deep --strict "$mount_dir/Sync Hub.app"
+          build_python=$(uv python find --managed-python 3.11.15)
+          "$build_python" packaging/macos/verify_live.py "$mount_dir/Sync Hub.app"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Sync-Hub-macOS-${{ matrix.arch }}-preview
+          path: |
+            dist/*.dmg
+            dist/*.zip
+            dist/*.sha256
+          if-no-files-found: error
+          retention-days: 30

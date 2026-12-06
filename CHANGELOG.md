@@ -1,5 +1,11 @@
 # Changelog / 变更记录
 
+## macOS 0.3.0 preview build · 2026-12-07
+
+- Added a native WKWebView launcher and an embedded Python and Rclone runtime.
+- Built and verified a local Apple Silicon DMG and ZIP.
+- Added GitHub Actions packaging and runtime checks on separate Apple Silicon and Intel runners.
+
 ## M3 guarded local Sync · 2026-12-07
 
 - Added local mirror previews, one-time confirmation bound to the task revision and plan, and deletion count and percentage limits.

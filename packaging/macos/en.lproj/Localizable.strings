@@ -1,0 +1,9 @@
+"starting" = "Starting Sync Hub…";
+"stopped" = "Sync Hub could not start its local service. Quit and reopen the app.";
+"quit" = "Quit Sync Hub";
+"edit" = "Edit";
+"undo" = "Undo";
+"cut" = "Cut";
+"copy" = "Copy";
+"paste" = "Paste";
+"select_all" = "Select All";
