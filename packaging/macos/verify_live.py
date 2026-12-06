@@ -60,9 +60,17 @@ def check(app, workspace):
             if b"Sync Hub" not in fetch("/") or not fetch("/assets/app.js"):
                 raise RuntimeError("The packaged interface could not be loaded.")
             csrf = api("session", {"ticket": ticket[0]})["csrf"]
-            api("presets", {"id": "source", "path": str(source)})
-            api("presets", {"id": "target", "path": str(target)})
-            task = api("tasks", {"source": "source", "target": "target", "name": "Packaged check"})
+            document = {"version": 1, "name": "Desktop check", "directories": {
+                "source": str(source), "target": str(target),
+            }, "tasks": {"package-check": {"source": "source", "target": "target", "name": "Packaged check"}}}
+            config = {"format": "json", "text": json.dumps(document)}
+            preview = api("profile/preview", config)
+            if api("bootstrap")["tasks"]:
+                raise RuntimeError("The configuration preview changed the task list.")
+            api("profile/apply", {**config, "approval": preview["approval"]})
+            if list(target.iterdir()):
+                raise RuntimeError("The configuration import wrote to the target.")
+            task = api("bootstrap")["tasks"][0]
             route = f"tasks/{task['id']}"
             request = {"revision": task["revision"]}
             plan = wait(api(f"{route}/preview", request)["id"])

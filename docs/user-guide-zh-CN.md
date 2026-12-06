@@ -64,3 +64,18 @@ python3.11 -m synchub.web --state "$trial/app" --browse-root "$trial"
 5. 在任务详情中选择 **双向初始化预演**，查看两端独有文件和同名冲突。该操作只在隔离副本运行，未启用双向写入。
 
 终端命令为 `sync-preview 源 目标`、`sync-run 计划ID`、`recovery-preview 镜像运行ID 恢复预设` 和 `recover 恢复计划ID`。`bisync-preview 源 目标` 可启动双向初始化预演。运行时使用同一个 `--state`。
+
+## 让 Agent 生成并导入同步任务
+
+把 [AGENTS.md](../profiles/AGENTS.md)、[JSON 示例](../profiles/example.json) 和 [Schema](../profiles/profile.schema.json) 交给 Agent，然后描述要同步的目录和方向。让它保留已有目录及任务的 ID，并把新增任务写进同一份配置。含真实本机路径的配置可存为 `profiles/名称.local.json`，避免纳入版本库。
+
+在桌面端的「配置文件」页选 JSON 或 YAML，查看新增、更新、停用，再应用配置。当前一次只激活一份配置，其中列出的任务由该文件管理。导入另一份配置时，未列出的配置任务会停用，运行历史仍可查。既有手动任务保持独立。可以复制当前 JSON 给 Agent 继续修改。
+
+Agent 可在本机调用桌面应用的可执行文件，预览并应用经你确认的变更。将下列命令中的路径和摘要替换为实际值。
+
+```bash
+"/Applications/Sync Hub.app/Contents/MacOS/SyncHub" --profile-preview profile.json
+"/Applications/Sync Hub.app/Contents/MacOS/SyncHub" --profile-apply profile.json --confirm REVIEW_DIGEST
+```
+
+`--profile-export` 输出当前 JSON，`--profile-schema` 输出机器可读的 Schema。源码版对应 `python3.11 -m synchub profile-preview`、`profile-apply`、`profile-export`、`profile-schema`。导入不会传输文件，首次写入仍从任务中做 Dry Run。

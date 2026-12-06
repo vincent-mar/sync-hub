@@ -37,8 +37,13 @@ def parser():
     register = commands.add_parser("preset-set", add_help=False)
     register.add_argument("name")
     register.add_argument("path", type=Path)
-    for action in "presets", "runs":
+    for action in "presets", "runs", "profile-schema", "profile-export":
         commands.add_parser(action, add_help=False)
+    for action in "profile-preview", "profile-apply":
+        profile = commands.add_parser(action, add_help=False)
+        profile.add_argument("file", type=Path)
+        if action == "profile-apply":
+            profile.add_argument("--confirm", required=True)
     for action in "check", "compare", "preview", "sync-preview", "bisync-preview":
         command = commands.add_parser(action, add_help=False)
         command.add_argument("source")
@@ -73,7 +78,22 @@ def perform(args, strings):
         # Check the known scope before a new state directory is created.
         proposed = args.state.expanduser().resolve()
         disjoint(candidate, Root(str(proposed), 0, 0))
+    if args.action == "profile-schema":
+        from .profiles import Profile
+        return Profile.model_json_schema(), 0
     state = State(args.state)
+    if args.action in {"profile-preview", "profile-apply", "profile-export"}:
+        from .profiles import ProfileStore, parse_profile, read_profile
+
+        profiles = ProfileStore(state)
+        if args.action == "profile-export":
+            active = profiles.exported()["profile"]
+            if active is None:
+                raise Blocked("profile_missing")
+            return active, 0
+        profile = parse_profile(*read_profile(args.file))
+        approval = args.confirm if args.action == "profile-apply" else None
+        return profiles.preview(profile, approval=approval), 0
     if args.action == "preset-set":
         root, revision = state.save_preset(args.name, args.path)
         return {"id": args.name, "path": root.path, "revision": revision}, 0

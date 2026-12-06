@@ -68,6 +68,11 @@ class State:
                     root TEXT NOT NULL,
                     revision INTEGER NOT NULL
                 );
+                CREATE TABLE IF NOT EXISTS profile_directories (
+                    key TEXT PRIMARY KEY,
+                    preset_id TEXT NOT NULL UNIQUE REFERENCES presets(name),
+                    active INTEGER NOT NULL CHECK (active IN (0, 1))
+                );
                 CREATE TABLE IF NOT EXISTS plans (
                     id TEXT PRIMARY KEY,
                     created REAL NOT NULL,
@@ -121,6 +126,8 @@ class State:
             root = local_root(path)
             disjoint(root, self.root)
             with self.connect() as db:
+                if db.execute("SELECT 1 FROM profile_directories WHERE preset_id = ?", (name,)).fetchone():
+                    raise Blocked("profile_managed")
                 db.execute("""
                     INSERT INTO presets VALUES (?, ?, 1)
                     ON CONFLICT (name) DO UPDATE SET
@@ -130,15 +137,25 @@ class State:
 
     def preset(self, name):
         with self.connect() as db:
-            row = db.execute("SELECT root, revision FROM presets WHERE name = ?", (name,)).fetchone()
+            row = db.execute("""
+                SELECT p.root, p.revision FROM presets p LEFT JOIN profile_directories m ON m.preset_id = p.name
+                WHERE p.name = ? AND coalesce(m.active, 1) = 1
+            """, (name,)).fetchone()
         if row is None:
             raise Blocked("unknown_preset")
         return Root(**json.loads(row[0])), row[1]
 
     def presets(self):
         with self.connect() as db:
-            items = db.execute("SELECT name, root, revision FROM presets ORDER BY name").fetchall()
-        return [{"id": name, **json.loads(root), "revision": revision} for name, root, revision in items]
+            items = db.execute("""
+                SELECT p.name, p.root, p.revision, m.key FROM presets p
+                LEFT JOIN profile_directories m ON m.preset_id = p.name
+                WHERE coalesce(m.active, 1) = 1 ORDER BY p.name
+            """).fetchall()
+        return [
+            {"id": name, **json.loads(root), "revision": revision, "profile_key": key}
+            for name, root, revision, key in items
+        ]
 
     def save_plan(self, plan):
         with self.connect() as db:

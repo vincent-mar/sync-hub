@@ -84,6 +84,27 @@ class WebTest(unittest.TestCase):
         no_csrf = self.client.post("/api/v1/presets", json={}, headers={"Origin": self.origin})
         self.assertEqual(no_csrf.json()["code"], "csrf_required")
 
+    def test_profile_import_preserves_files_and_requires_preview(self):
+        self.headers = self.enter()
+        config = {
+            "version": 1, "name": "Agent 作业",
+            "directories": {"one": str(self.source), "two": str(self.target)},
+            "tasks": {"task": {"name": "资料收集", "source": "one", "target": "two"}},
+        }
+        import json
+        body = {"format": "json", "text": json.dumps(config)}
+        preview = self.write("profile/preview", body)
+        self.assertEqual([], self.client.get("/api/v1/bootstrap").json()["tasks"])
+        response = self.client.post("/api/v1/profile/apply", headers=self.headers,
+                                    json={**body, "approval": "a" * 64})
+        self.assertEqual("profile_changed", response.json()["code"])
+        self.assertTrue(self.write("profile/apply", {**body, "approval": preview["approval"]})["applied"])
+        task = self.client.get("/api/v1/bootstrap").json()["tasks"][0]
+        self.assertEqual("task", task["profile_key"])
+        self.assertEqual([], list(self.target.iterdir()))
+        self.assertEqual("Agent 作业", self.client.get("/api/v1/profile").json()["profile"]["name"])
+        self.assertIn("Working with the user", self.client.get("/assets/profile-agent.md").text)
+
     def test_presets_preferences_archive_and_reopen(self):
         task = self.setup_task()
         folders = self.client.get("/api/v1/folders").json()

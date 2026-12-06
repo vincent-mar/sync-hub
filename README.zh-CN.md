@@ -8,6 +8,10 @@
 
 DMG 与 ZIP 内置 Python 和 Rclone，启动后在原生窗口显示界面。[安装说明与 GitHub 构建下载](docs/install-macos.md)
 
+## 用配置文件管理任务
+
+在「配置文件」页上传 JSON 或 YAML。预览会列出新增、更新和停用项。应用后，导入定义以 JSON 保存；每次执行仍需单独预览。Agent 可按 [AGENTS.md](profiles/AGENTS.md)、[JSON 示例](profiles/example.json) 和 [Schema](profiles/profile.schema.json) 生成及校验配置。
+
 ## M3 受保护的本机镜像
 
 本机 Sync 任务可预览新增、覆盖和删除。审核删除数量和比例后，通过五分钟有效的一次性确认码执行。受影响版本经验证后保留，可恢复到独立空目录。体验见 [M3 镜像与恢复](docs/user-guide-zh-CN.md#m3-受保护的镜像与恢复)。Bisync 当前提供基于隔离副本的初始化预演。

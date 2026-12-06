@@ -9,6 +9,7 @@ on:
       - 'packaging/macos/**'
       - 'synchub/**'
       - 'prototype/**'
+      - 'profiles/**'
 
 permissions:
   contents: read
@@ -65,7 +66,9 @@ jobs:
           )
           curl --fail --silent --show-error --location --retry 3 \
             https://raw.githubusercontent.com/rclone/rclone/v1.76.0/COPYING -o "$build_inputs/Rclone-COPYING"
-          "$build_python" packaging/macos/build.py --arch "$BUILD_ARCH" --dependencies "$build_inputs/deps" \
+          set -- --arch "$BUILD_ARCH" --dependencies "$build_inputs/deps"
+          if [[ "$BUILD_ARCH" == "x86_64" ]]; then set -- "$@" --zip-only; fi
+          "$build_python" packaging/macos/build.py "$@" \
             --rclone "$build_inputs/$release/rclone" --rclone-license "$build_inputs/Rclone-COPYING"
       - name: Verify the disk image and local service
         run: |
@@ -73,8 +76,13 @@ jobs:
           (cd dist && shasum -a 256 -c ./*.sha256)
           disk=$(find dist -maxdepth 1 -name '*.dmg' -print)
           mount_dir=$(mktemp -d "$RUNNER_TEMP/synchub-mounted.XXXXXX")
-          hdiutil attach "$disk" -readonly -nobrowse -mountpoint "$mount_dir"
-          trap 'hdiutil detach "$mount_dir"' EXIT
+          if [[ -n "$disk" ]]; then
+            hdiutil attach "$disk" -readonly -nobrowse -mountpoint "$mount_dir"
+            trap 'hdiutil detach "$mount_dir"' EXIT
+          else
+            archive=$(find dist -maxdepth 1 -name '*.zip' -print)
+            ditto -x -k "$archive" "$mount_dir"
+          fi
           codesign --verify --deep --strict "$mount_dir/Sync Hub.app"
           build_python=$(uv python find --managed-python 3.11.15)
           "$build_python" packaging/macos/verify_live.py "$mount_dir/Sync Hub.app"

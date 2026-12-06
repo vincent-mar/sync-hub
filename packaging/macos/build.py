@@ -36,8 +36,9 @@ def binary_arch(binary, arch):
 
 def distribution_requirements():
     for requirement in (HERE / "requirements.txt").read_text(encoding="utf-8").splitlines():
-        name, version = requirement.split("==")
-        yield name.replace("-", "_"), version
+        if requirement.strip():
+            name, version = requirement.split("==")
+            yield name.lower().replace("-", "_"), version
 
 
 def copy_dependencies(target, args):
@@ -81,6 +82,10 @@ def bundle_python(resources, args):
     for filename in ("styles.css", "folder-drag.js"):
         shutil.copy2(ROOT / "prototype" / filename, prototype / filename)
     shutil.copytree(ROOT / "prototype" / "locales", prototype / "locales")
+    profiles = site / "profiles"
+    profiles.mkdir()
+    for filename in ("AGENTS.md", "example.json", "profile.schema.json"):
+        shutil.copy2(ROOT / "profiles" / filename, profiles / filename)
 
 
 def write_plist(directory, version, minimum):
@@ -154,7 +159,7 @@ def checksum(file):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
-    parser.add_argument("--version", default="0.3.0")
+    parser.add_argument("--version", default="0.3.1")
     parser.add_argument("--arch", choices=("arm64", "x86_64"), default=platform.machine())
     parser.add_argument("--rclone", type=Path, required=True)
     parser.add_argument("--rclone-license", type=Path, required=True)

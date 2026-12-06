@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "name": "Personal sync",
+  "directories": {
+    "source": "~/SyncHubPreview/Source",
+    "target": "~/SyncHubPreview/Target"
+  },
+  "tasks": {
+    "distribute-templates": {
+      "name": "Distribute templates",
+      "source": "source",
+      "target": "target",
+      "mode": "copy"
+    }
+  }
+}

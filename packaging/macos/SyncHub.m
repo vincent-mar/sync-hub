@@ -156,18 +156,31 @@ decisionHandler:(void (^)(WKNavigationActionPolicy))decision {
 }
 @end
 
+static int runTool(NSArray<NSString *> *arguments) {
+    NSError *error = nil;
+    NSTask *tool = [NSTask launchedTaskWithExecutableURL:workerURL()
+        arguments:arguments error:&error terminationHandler:nil];
+    if (!tool) {
+        NSLog(@"Sync Hub tool could not start: %@", error.localizedDescription);
+        return 1;
+    }
+    [tool waitUntilExit];
+    return tool.terminationStatus;
+}
+
 int main(int argc, const char *argv[]) {
     @autoreleasepool {
-        if (argc == 2 && strcmp(argv[1], "--self-test") == 0) {
-            NSError *error = nil;
-            NSTask *check = [NSTask launchedTaskWithExecutableURL:workerURL()
-                arguments:workerArguments(@"--self-test") error:&error terminationHandler:nil];
-            if (!check) {
-                NSLog(@"Sync Hub self-test could not start: %@", error.localizedDescription);
-                return 1;
-            }
-            [check waitUntilExit];
-            return check.terminationStatus;
+        NSArray<NSString *> *arguments = NSProcessInfo.processInfo.arguments;
+        NSString *option = argc > 1 ? arguments[1] : @"";
+        if ([option isEqualToString:@"--self-test"] && argc == 2) {
+            return runTool(workerArguments(@"--self-test"));
+        }
+        NSDictionary *commands = @{@"--profile-preview": @"profile-preview", @"--profile-apply": @"profile-apply",
+                                    @"--profile-export": @"profile-export", @"--profile-schema": @"profile-schema"};
+        if (commands[option]) {
+            NSMutableArray *cli = [NSMutableArray arrayWithArray:@[@"-I", @"-B", @"-m", @"synchub", commands[option]]];
+            [cli addObjectsFromArray:[arguments subarrayWithRange:NSMakeRange(2, arguments.count - 2)]];
+            return runTool(cli);
         }
         NSApplication *app = NSApplication.sharedApplication;
         __attribute__((objc_precise_lifetime)) Desktop *desktop = [[Desktop alloc] init];

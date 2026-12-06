@@ -64,3 +64,18 @@ New tasks default to manual, local, add-only Copy. Presets and history remain in
 5. In task **Details**, select **Rehearse Bisync** to list files unique to each side and any same-name conflicts. The rehearsal runs on isolated replicas. Two-way writes remain disabled.
 
 The terminal commands are `sync-preview SRC DST`, `sync-run PLAN_ID`, `recovery-preview MIRROR_RUN_ID RECOVERY_PRESET`, and `recover PLAN_ID`. Use `bisync-preview SRC DST` for an initialization rehearsal. Keep the same `--state` across commands.
+
+## Author sync tasks with an agent
+
+Give the agent [AGENTS.md](../profiles/AGENTS.md), the [sample JSON](../profiles/example.json), and the [schema](../profiles/profile.schema.json). Describe the folders and sync direction. Keep existing task and directory IDs when adding tasks. Use an ignored filename such as `profiles/personal.local.json` for a profile with local machine paths.
+
+Open **Profiles** in the app, select JSON or YAML, review additions, updates and retirements, then apply. One profile is active at a time. Definitions omitted from a replacement profile are retired and their run history is retained. Existing manual tasks remain independent. Copy the active JSON when asking an agent to edit the current profile.
+
+For an installed macOS build, use these commands after replacing the file and review digest.
+
+```bash
+"/Applications/Sync Hub.app/Contents/MacOS/SyncHub" --profile-preview profile.json
+"/Applications/Sync Hub.app/Contents/MacOS/SyncHub" --profile-apply profile.json --confirm REVIEW_DIGEST
+```
+
+Use `--profile-export` for the active JSON and `--profile-schema` for the machine-readable schema. Source installations provide the same subcommands without the leading double dash under `python3.11 -m synchub`. Configuration import updates definitions. File transfers still require a separate dry run.

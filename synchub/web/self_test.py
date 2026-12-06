@@ -1,11 +1,14 @@
 """Check the packaged runtime and engine without opening a socket or using user data."""
 
 import asyncio
+import json
 from pathlib import Path
 import tempfile
 
 from ..engine import Engine
+from ..profiles import ProfileStore, parse_profile
 from ..state import State
+from ..task_store import TaskStore
 from .server import create_app
 
 
@@ -27,7 +30,8 @@ async def resource_status(app, path):
 
 
 async def check_resources(app):
-    paths = ("/", "/assets/app.js", "/assets/styles.css", "/assets/en.json", "/assets/errors-zh-CN.json")
+    paths = ("/", "/assets/app.js", "/assets/styles.css", "/assets/en.json", "/assets/errors-zh-CN.json",
+             "/assets/profile.example.json", "/assets/profile-agent.md")
     async with app.router.lifespan_context(app):
         for path in paths:
             if await resource_status(app, path) != 200:
@@ -43,10 +47,19 @@ def run(rclone):
         data = "Sync Hub packaged runtime."
         (source / "检查.txt").write_text(data, encoding="utf-8")
         state = State(root / "state")
-        state.save_preset("source", source)
-        state.save_preset("target", target)
+        tasks = TaskStore(state)
+        profiles = ProfileStore(state, tasks)
+        document = {"version": 1, "name": "Desktop check", "directories": {
+            "source": str(source), "target": str(target),
+        }, "tasks": {"package-check": {"source": "source", "target": "target", "name": "Packaged check"}}}
+        profile = parse_profile(json.dumps(document), "json")
+        preview = profiles.preview(profile)
+        if tasks.list():
+            raise RuntimeError("The packaged profile preview changed task definitions.")
+        profiles.preview(profile, approval=preview["approval"])
+        task = tasks.list()[0]
         engine = Engine(state, binary=rclone)
-        plan = engine.preview("source", "target")
+        plan = engine.preview(task["source"], task["target"])
         if not plan["can_run"] or list(target.iterdir()):
             raise RuntimeError("The packaged dry run did not pass.")
         result = engine.run(plan["id"])

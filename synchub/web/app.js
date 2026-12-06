@@ -10,14 +10,17 @@ await Promise.all(langIds.map(async (id) => {
   locales[id] = { ...ui, ...errors };
 }));
 
-const supportedRoutes = ["dashboard", "tasks", "directories", "logs", "settings"];
-const navIcons = ["▦", "⇄", "◇", "▤", "⚙"];
+const supportedRoutes = ["dashboard", "tasks", "directories", "profiles", "logs", "settings"];
+const navIcons = ["▦", "⇄", "◇", "≡", "▤", "⚙"];
 const content = document.querySelector("#content");
 const nav = document.querySelector("#nav");
 const dialog = document.querySelector("#dialog");
 const toast = document.querySelector("#toast");
 let data = { tasks: [], presets: [], preferences: { language: "system", theme: "system" } };
 let historyData = [];
+let activeProfile = null;
+let profileAssets;
+let profileApproval;
 let activeJob = null;
 let page = "tasks";
 let toastTimeout;
@@ -104,7 +107,9 @@ function formOptions(options, selection) {
 }
 
 function tasksPage() {
-  let body = `<p class="section-desc">${t(data.presets.length < 2 ? "noPresets" : "noTasks")}</p>`;
+  const manualCount = data.presets.filter((preset) => !preset.profile_key).length;
+  let body = `<p class="section-desc">${t(manualCount < 2 ? "noPresets" : "noTasks")}</p>
+    <p><a href="#profiles">${t("importProfile")}</a></p>`;
   if (data.tasks.length) {
     body = data.tasks.map((task) => {
       const last = historyData.find((run) => run.task_id === task.id);
@@ -114,20 +119,58 @@ function tasksPage() {
         : button("detail", "details", task.id) + button("preview", "preview", task.id, "text");
       return `<article class="simple-row"><div>
         <h3>${html(task.name)}</h3><p>${html(pathOf(task.source))} → ${html(pathOf(task.target))}</p>
-        <p>${t(task.mode)} · ${t("manual")} · ${badge(status)} ${last ? formatDate(last.started) : ""}</p>
+        <p>${t(task.mode)} · ${t(task.profile_key ? "profileOwned" : "manual")} · ${badge(status)} ${last ? formatDate(last.started) : ""}</p>
         ${task.description ? `<p>${html(task.description)}</p>` : ""}</div>
         <div class="task-buttons">${actions}</div></article>`;
     }).join("");
   }
-  return `${head("tasks", data.presets.length > 1 ? button("task-new", "newTask", "", "primary") : "")}
+  return `${head("tasks", manualCount > 1 ? button("task-new", "newTask", "", "primary") : "")}
     ${panel("allTasks", body)}`;
 }
 
 function directoryPage() {
-  const body = data.presets.map((preset) => `<article class="simple-row"><div><h3>${html(preset.id)}</h3>
-    <p>${html(preset.path)}</p></div>${button("preset-edit", "edit", preset.id)}</article>`).join("");
+  const body = data.presets.map((preset) => `<article class="simple-row"><div><h3>${html(preset.profile_key ?? preset.id)}</h3>
+    <p>${html(preset.path)}</p></div>${preset.profile_key
+      ? `<a href="#profiles">${t("profileOwned")}</a>` : button("preset-edit", "edit", preset.id)}</article>`).join("");
   return `${head("directories", button("preset-new", "newPreset", "", "primary"))}
     ${panel("pathPresets", body || `<p class="section-desc">${t("noPresets")}</p>`)}`;
+}
+
+function profilesPage() {
+  const profile = activeProfile?.profile;
+  return `${head("profiles")}
+    ${panel("importProfile", `<form id="profile-file-form">
+      ${field("profileFile", '<input type="file" name="profile_file" accept=".json,.yaml,.yml" required>')}
+      <p class="section-desc">${t("profileNoSync")}</p>
+      <div class="dialog-actions"><button class="button primary">${t("profileReview")}</button></div>
+    </form>`)}
+    <div class="notice"><div><strong>${t("agentSupport")}</strong>
+      <p>${t("agentSupportDesc")}</p><div class="dialog-actions">
+        ${button("profile-template", "profileTemplate")}${button("profile-agent", "profileAgent")}
+      </div></div></div>
+    ${profile ? `<br>${panel("profileActive", `<article><h3>${html(profile.name)}</h3>
+      <p>${t("profileCounts", { paths: Object.keys(profile.directories).length, tasks: Object.keys(profile.tasks).length })}</p>
+      ${button("profile-copy", "profileCopyJson")}</article>`)}` : ""}`;
+}
+
+function profileReview(upload, report) {
+  profileApproval = { ...upload, approval: report.approval };
+  const rows = ["directories", "tasks"].map((section) => `<div><h3>${t(section)}</h3>
+    ${[["add", "profileAdd"], ["update", "profileUpdate"], ["remove", "profileRetire"]].map(([key, label]) =>
+      `<p>${t(label)} · ${report[section][key].length}${report[section][key].length
+        ? `<br><code>${html(report[section][key].join(", "))}</code>` : ""}</p>`).join("")}</div>`);
+  show("profileReview", `<div class="form-grid">${rows.join("")}</div><p>${t("profileNoSync")}</p>
+    <details><summary>${t("profileJson")}</summary><pre><code>${html(JSON.stringify(report.configuration, null, 2))}</code></pre></details>
+    <div class="dialog-actions">${button("close", "cancel")}${button("profile-apply", "profileApply", "", "primary")}</div>`, report.name);
+}
+
+async function reviewProfileFile(file) {
+  if (!file || file.size === 0) return notify("profile_invalid");
+  if (file.size > 65536) return notify("profile_too_large");
+  const format = /\.json$/i.test(file.name) ? "json" : /\.ya?ml$/i.test(file.name) ? "yaml" : null;
+  if (!format) return notify("profile_format");
+  const upload = { text: await file.text(), format };
+  profileReview(upload, await api("profile/preview", "POST", upload));
 }
 
 function logsPage(title) {
@@ -162,7 +205,7 @@ function render() {
   nav.innerHTML = supportedRoutes.map((route, index) =>
     `<a href="#${route}" ${page === route ? 'aria-current="page"' : ""}>
     <span class="nav-icon" aria-hidden="true">${navIcons[index]}</span>${t(route)}</a>`).join("");
-  const views = { tasks: tasksPage, directories: directoryPage, settings: settingsPage };
+  const views = { tasks: tasksPage, directories: directoryPage, profiles: profilesPage, settings: settingsPage };
   content.innerHTML = views[page] ? views[page]() : logsPage(page);
   content.setAttribute("aria-busy", "false");
 }
@@ -170,11 +213,19 @@ function render() {
 async function reload() {
   data = await api("bootstrap");
   if (["tasks", "logs", "dashboard"].includes(page)) historyData = await api("runs");
+  if (page === "profiles") {
+    activeProfile = await api("profile");
+    profileAssets ??= await Promise.all(["profile.example.json", "profile-agent.md"].map(async (name) => {
+      const response = await fetch(`/assets/${name}`);
+      if (!response.ok) throw new Error("workspaceUnavailable");
+      return response.text();
+    }));
+  }
   render();
 }
 
 function taskForm(task, duplication = false) {
-  const options = data.presets.map(({ id, path }) => [id, `${id} · ${path}`]);
+  const options = data.presets.filter((preset) => !preset.profile_key).map(({ id, path }) => [id, `${id} · ${path}`]);
   const name = duplication ? t("taskDuplicate", { name: task.name }) : task?.name;
   const templates = ["templates", "backup", "research", "archive"];
   show(task && !duplication ? "edit" : "newTask", `<form id="task-form">
@@ -223,8 +274,9 @@ function details(task) {
       ${button("check", "checkConnection", task.id)}${button("compare", "check", task.id)}
       ${button("bisync-preview", "bisyncPreview", task.id)}
       ${button("drag-preview", "preview", task.id, "primary")}
-      ${button("edit", "edit", task.id)}${button("duplicate", "duplicate", task.id)}
-      ${button("delete-review", "remove", task.id, "danger")}</div>`, task.name);
+      ${task.profile_key ? `<a class="button" href="#profiles" data-action="close">${t("profileOwned")}</a>` :
+        button("edit", "edit", task.id) + button("duplicate", "duplicate", task.id)
+        + button("delete-review", "remove", task.id, "danger")}</div>`, task.name);
 }
 
 async function browse(path = "") {
@@ -463,7 +515,30 @@ document.addEventListener("click", async (event) => {
         });
         render();
         break;
-      case "close": dialog.close(); break;
+      case "close": dialog.close(); profileApproval = null; break;
+      case "profile-template":
+      case "profile-agent":
+        await navigator.clipboard.writeText(profileAssets[control.dataset.action === "profile-template" ? 0 : 1]);
+        notify("profileCopied");
+        break;
+      case "profile-copy":
+        await navigator.clipboard.writeText(JSON.stringify(activeProfile.profile, null, 2));
+        notify("profileCopied");
+        break;
+      case "profile-apply": {
+        if (!profileApproval) return notify("profile_changed");
+        control.disabled = true;
+        try {
+          await api("profile/apply", "POST", profileApproval);
+        } finally {
+          control.disabled = false;
+        }
+        profileApproval = null;
+        dialog.close();
+        await reload();
+        notify("profileApplied");
+        break;
+      }
       case "preset-new": presetForm(); break;
       case "preset-edit": presetForm(data.presets.find((item) => item.id === id)); break;
       case "browse": await browse(id); break;
@@ -529,6 +604,10 @@ document.addEventListener("submit", async (event) => {
   const values = Object.fromEntries(new FormData(event.target));
   const form = event.target.getAttribute("id");
   try {
+    if (form === "profile-file-form") {
+      await reviewProfileFile(values.profile_file);
+      return;
+    }
     if (form === "recovery-form") {
       await previewRecovery(values.runId, values.target);
       return;

@@ -1,5 +1,12 @@
 # Changelog / 变更记录
 
+## 0.3.1 configuration preview · 2026-12-07
+
+- Added previewed JSON and YAML profile imports and export of active JSON.
+- Added agent instructions, a JSON example, a published schema and profile commands in the desktop launcher.
+- Preserved existing manual tasks when activating a profile and invalidated old transfer previews when imported definitions changed.
+- Built DMG and ZIP for Apple Silicon and added ZIP extraction checks to the Intel workflow.
+
 ## macOS 0.3.0 preview build · 2026-12-07
 
 - Added a native WKWebView launcher and an embedded Python and Rclone runtime.

@@ -1,0 +1,111 @@
+{
+  "$defs": {
+    "ProfileTask": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "maxLength": 90,
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "description": {
+          "default": "",
+          "maxLength": 1000,
+          "title": "Description",
+          "type": "string"
+        },
+        "group": {
+          "default": "",
+          "maxLength": 90,
+          "title": "Group",
+          "type": "string"
+        },
+        "source": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Source",
+          "type": "string"
+        },
+        "target": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Target",
+          "type": "string"
+        },
+        "mode": {
+          "default": "copy",
+          "enum": [
+            "copy",
+            "sync"
+          ],
+          "title": "Mode",
+          "type": "string"
+        },
+        "max_delete_count": {
+          "default": 10,
+          "maximum": 1000000,
+          "minimum": 0,
+          "title": "Max Delete Count",
+          "type": "integer"
+        },
+        "max_delete_percent": {
+          "default": 5,
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Max Delete Percent",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "name",
+        "source",
+        "target"
+      ],
+      "title": "ProfileTask",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "version": {
+      "const": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "name": {
+      "maxLength": 90,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+    },
+    "directories": {
+      "maxProperties": 100,
+      "patternProperties": {
+        "^[a-z][a-z0-9_-]{0,47}$": {
+          "maxLength": 2048,
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "title": "Directories",
+      "type": "object"
+    },
+    "tasks": {
+      "maxProperties": 100,
+      "patternProperties": {
+        "^[a-z][a-z0-9_-]{0,47}$": {
+          "$ref": "#/$defs/ProfileTask"
+        }
+      },
+      "title": "Tasks",
+      "type": "object"
+    }
+  },
+  "required": [
+    "version",
+    "name",
+    "directories",
+    "tasks"
+  ],
+  "title": "Profile",
+  "type": "object"
+}

@@ -17,6 +17,7 @@ from ..approvals import Approvals
 from ..bisync_preview import BisyncPreview
 from ..engine import Engine
 from ..mirror import GuardedSync
+from ..profiles import MAX_BYTES, ProfileStore, parse_profile
 from ..recovery import Recovery
 from ..safety import Blocked, local_root
 from ..state import safe_id
@@ -79,6 +80,15 @@ class RecoveryRunInput(Input):
     request_id: Short
 
 
+class ProfileInput(Input):
+    text: Annotated[str, StringConstraints(max_length=MAX_BYTES)]
+    format: Literal["json", "yaml"]
+
+
+class ProfileApplyInput(ProfileInput):
+    approval: Annotated[str, StringConstraints(pattern=r"^[a-f0-9]{64}$")]
+
+
 class PreferencesInput(Input):
     language: Literal["system", "en", "zh-CN"]
     theme: Literal["system", "light", "dark"]
@@ -94,6 +104,7 @@ def create_app(state, *, port, ticket, browse_root, rclone_binary=None):
     cookie_name = f"synchub_{secrets.token_hex(8)}"
     base = Path(local_root(browse_root, endpoint=False).path)
     store = TaskStore(state)
+    profiles = ProfileStore(state, store)
     jobs = Jobs()
     approvals = Approvals()
     auth = {"ticket": ticket, "issued": time.monotonic(), "session": "", "csrf": ""}
@@ -116,14 +127,15 @@ def create_app(state, *, port, ticket, browse_root, rclone_binary=None):
             if request.headers.get("sec-fetch-site") not in {None, "same-origin", "none"}:
                 return error("invalid_origin", 403)
             writes = request.method not in {"GET", "HEAD"}
+            limit = MAX_BYTES * 2 + 1024 if request.url.path.startswith("/api/v1/profile/") else 12_000
             if writes and origins != [origin]:
                 return error("invalid_origin", 403)
             if writes and (
                 request.headers.get("content-type", "").split(";")[0] != "application/json"
                 or not request.headers.get("content-length", "").isascii()
                 or not request.headers.get("content-length", "").isdigit()
-                or len(request.headers["content-length"]) > 5
-                or int(request.headers["content-length"]) > 12_000
+                or len(request.headers["content-length"]) > 6
+                or int(request.headers["content-length"]) > limit
             ):
                 return error("invalid_arguments", 400)
             if request.url.path != "/api/v1/session":
@@ -163,6 +175,8 @@ def create_app(state, *, port, ticket, browse_root, rclone_binary=None):
         "app.js": STATIC / "app.js",
         "styles.css": PROTOTYPE / "styles.css",
         "folder-drag.js": PROTOTYPE / "folder-drag.js",
+        "profile.example.json": PROTOTYPE.parent / "profiles" / "example.json",
+        "profile-agent.md": PROTOTYPE.parent / "profiles" / "AGENTS.md",
     }
     for language in ("en", "zh-CN"):
         assets[f"{language}.json"] = PROTOTYPE / "locales" / f"{language}.json"
@@ -173,7 +187,7 @@ def create_app(state, *, port, ticket, browse_root, rclone_binary=None):
         path = assets.get(name)
         if path is None:
             return error("unknown_id", 404)
-        mime = {".js": "text/javascript", ".json": "application/json", ".css": "text/css"}[path.suffix]
+        mime = {".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".md": "text/plain"}[path.suffix]
         return FileResponse(path, media_type=mime)
 
     @app.post("/api/v1/session")
@@ -192,6 +206,18 @@ def create_app(state, *, port, ticket, browse_root, rclone_binary=None):
             "csrf": auth["csrf"], "preferences": store.preferences(), "presets": state.presets(),
             "tasks": store.list(), "active": jobs.active(),
         }
+
+    @app.get("/api/v1/profile")
+    def active_profile():
+        return profiles.exported()
+
+    @app.post("/api/v1/profile/preview")
+    def preview_profile(body: ProfileInput):
+        return profiles.preview(parse_profile(body.text, body.format))
+
+    @app.post("/api/v1/profile/apply")
+    def apply_profile(body: ProfileApplyInput):
+        return profiles.preview(parse_profile(body.text, body.format), approval=body.approval)
 
     @app.put("/api/v1/preferences")
     def preferences(body: PreferencesInput):

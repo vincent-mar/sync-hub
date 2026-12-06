@@ -26,6 +26,10 @@ class TaskStore:
                     plan_id TEXT PRIMARY KEY REFERENCES plans(id),
                     task_id TEXT NOT NULL REFERENCES local_tasks(id)
                 );
+                CREATE TABLE IF NOT EXISTS profile_tasks (
+                    key TEXT PRIMARY KEY,
+                    task_id TEXT NOT NULL UNIQUE REFERENCES local_tasks(id)
+                );
                 CREATE TABLE IF NOT EXISTS preferences (
                     key TEXT PRIMARY KEY,
                     value TEXT NOT NULL
@@ -43,13 +47,17 @@ class TaskStore:
 
     def list(self):
         with self.state.connect() as db:
-            rows = db.execute("SELECT * FROM local_tasks WHERE archived = 0 ORDER BY name").fetchall()
+            rows = db.execute("""
+                SELECT t.*, m.key FROM local_tasks t LEFT JOIN profile_tasks m ON m.task_id = t.id
+                WHERE t.archived = 0 ORDER BY t.name
+            """).fetchall()
         return [self.row(row) for row in rows]
 
     def get(self, id):
         with self.state.connect() as db:
             row = db.execute(
-                "SELECT * FROM local_tasks WHERE id = ? AND archived = 0", (safe_id(id),)
+                """SELECT t.*, m.key FROM local_tasks t LEFT JOIN profile_tasks m ON m.task_id = t.id
+                   WHERE t.id = ? AND t.archived = 0""", (safe_id(id),)
             ).fetchone()
         if row is None:
             raise Blocked("unknown_id")
@@ -57,15 +65,19 @@ class TaskStore:
 
     @staticmethod
     def row(row):
-        id, name, description, group, source, target, revision, preview_id, _, mode, count, percent = row
+        id, name, description, group, source, target, revision, preview_id, _, mode, count, percent, key = row
         return {"id": id, "name": name, "description": description, "group": group,
                 "source": source, "target": target, "revision": revision, "preview_id": preview_id,
-                "mode": mode, "max_delete_count": count, "max_delete_percent": percent}
+                "mode": mode, "max_delete_count": count, "max_delete_percent": percent, "profile_key": key}
 
     def write(self, values, id=None, revision=None):
         with self.state.lock():
             self.state.preset(values["source"])
             self.state.preset(values["target"])
+            with self.state.connect() as db:
+                if db.execute("SELECT 1 FROM profile_directories WHERE preset_id IN (?, ?)",
+                              (values["source"], values["target"])).fetchone():
+                    raise Blocked("profile_managed")
             if values["source"] == values["target"]:
                 raise Blocked("overlapping_path")
             columns = tuple(values[key].strip() for key in ("name", "description", "group", "source", "target"))
@@ -82,6 +94,8 @@ class TaskStore:
                     """, (id, *columns, *policy))
             else:
                 task = self.get(id)
+                if task["profile_key"] is not None:
+                    raise Blocked("profile_managed")
                 if revision != task["revision"]:
                     raise Blocked("changed_task")
                 with self.state.connect() as db:
@@ -97,6 +111,8 @@ class TaskStore:
     def archive(self, id, revision):
         with self.state.lock():
             task = self.get(id)
+            if task["profile_key"] is not None:
+                raise Blocked("profile_managed")
             if task["revision"] != revision:
                 raise Blocked("changed_task")
             with self.state.connect() as db:
