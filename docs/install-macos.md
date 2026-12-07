@@ -10,7 +10,7 @@ Apple Silicon 可打开 DMG，或解压 ZIP。Intel Mac 请解压 ZIP。把 `Syn
 
 ### 获取 GitHub 编译产物
 
-打开成功的 **Build macOS preview** 运行，下载对应架构的 Artifact。Apple Silicon 提供 DMG、ZIP 和 SHA-256 文件，Intel 提供 ZIP 和 SHA-256 文件。构建产物保留 30 天。0.3.1 预览版通过了 Apple Silicon macOS 26 和 Intel macOS 15 的 GitHub Actions 测试。正式发布时可另将安装包上传到对应的 GitHub Release。 [GitHub Actions 构建记录](https://github.com/vincent-mar/sync-hub/actions/workflows/build-macos.yml)
+打开成功的 **Build macOS preview** 运行，下载对应架构的 Artifact。Apple Silicon 提供 DMG、ZIP 和 SHA-256 文件，Intel 提供 ZIP 和 SHA-256 文件。构建产物保留 30 天。0.3.2 预览版通过了 Apple Silicon macOS 26 和 Intel macOS 15 的 GitHub Actions 测试。正式发布时可另将安装包上传到对应的 GitHub Release。 [GitHub Actions 构建记录](https://github.com/vincent-mar/sync-hub/actions/workflows/build-macos.yml)
 
 源码预览和完整打包规划分别见[离线原型](../prototype/preview.html)和[发布设计](packaging.md)。
 
@@ -24,6 +24,6 @@ The local ARM64 bundle requires macOS 26.0 or newer and was checked on macOS 26.
 
 ### GitHub build downloads
 
-Open a successful **Build macOS preview** run and download the artifact for your architecture. The Apple Silicon artifact contains a DMG, ZIP, and SHA-256 file. The Intel artifact contains a ZIP and SHA-256 file. Artifacts are retained for 30 days. Preview 0.3.1 passed GitHub Actions checks on Apple Silicon macOS 26 and Intel macOS 15. Release installers can be attached to a published GitHub Release. [GitHub Actions builds](https://github.com/vincent-mar/sync-hub/actions/workflows/build-macos.yml)
+Open a successful **Build macOS preview** run and download the artifact for your architecture. The Apple Silicon artifact contains a DMG, ZIP, and SHA-256 file. The Intel artifact contains a ZIP and SHA-256 file. Artifacts are retained for 30 days. Preview 0.3.2 passed GitHub Actions checks on Apple Silicon macOS 26 and Intel macOS 15. Release installers can be attached to a published GitHub Release. [GitHub Actions builds](https://github.com/vincent-mar/sync-hub/actions/workflows/build-macos.yml)
 
 See the [offline prototype](../prototype/preview.html) and the [packaging design](packaging.md).
