@@ -79,3 +79,7 @@ Agent 可在本机调用桌面应用的可执行文件，预览并应用经你�
 ```
 
 `--profile-export` 输出当前 JSON，`--profile-schema` 输出机器可读的 Schema。源码版对应 `python3.11 -m synchub profile-preview`、`profile-apply`、`profile-export`、`profile-schema`。导入不会传输文件，首次写入仍从任务中做 Dry Run。
+
+### 多台设备共用一份配置
+
+让 Agent 以版本 2 的 JSON 为模板，为每个逻辑目录填写各台设备的路径，为每条任务填写 `execution_node`。导入时选择本机的设备 ID，核对本机实际路径和任务变化。使用命令行时，预览及应用命令都加上 `--device macbook`，并替换为本机的 ID。导出的 JSON 会保留其他设备的定义，设备选择则保存在本机。 [多设备 JSON 示例](../profiles/example-multidevice.json)

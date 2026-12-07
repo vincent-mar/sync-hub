@@ -60,14 +60,21 @@ def check(app, workspace):
             if b"Sync Hub" not in fetch("/") or not fetch("/assets/app.js"):
                 raise RuntimeError("The packaged interface could not be loaded.")
             csrf = api("session", {"ticket": ticket[0]})["csrf"]
-            document = {"version": 1, "name": "Desktop check", "directories": {
-                "source": str(source), "target": str(target),
-            }, "tasks": {"package-check": {"source": "source", "target": "target", "name": "Packaged check"}}}
+            document = {"version": 2, "name": "Desktop check", "devices": ["mac", "workstation"],
+                        "directories": {"source": {"mac": str(source), "workstation": "D:\\Sync Hub\\Source"},
+                                        "target": {"mac": str(target), "workstation": "D:\\Sync Hub\\Target"}},
+                        "tasks": {"package-check": {"source": "source", "target": "target", "name": "Packaged check",
+                                                    "execution_node": "mac"}}}
             config = {"format": "json", "text": json.dumps(document)}
+            if not api("profile/preview", config)["requires_device"]:
+                raise RuntimeError("The portable profile did not ask for a device.")
+            config["device"] = "mac"
             preview = api("profile/preview", config)
             if api("bootstrap")["tasks"]:
                 raise RuntimeError("The configuration preview changed the task list.")
             api("profile/apply", {**config, "approval": preview["approval"]})
+            if api("profile")["device"] != "mac" or not fetch("/assets/profile.multidevice.json"):
+                raise RuntimeError("The packaged device binding or example is unavailable.")
             if list(target.iterdir()):
                 raise RuntimeError("The configuration import wrote to the target.")
             task = api("bootstrap")["tasks"][0]

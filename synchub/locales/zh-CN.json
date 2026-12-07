@@ -1,5 +1,5 @@
 {
-  "usage": "Sync Hub M1 · 本机复制\n用法：python -m synchub [--state 目录] [--language system|en|zh-CN] 操作\n\n  preset-set 名称 路径    保存已存在的本机目录\n  profile-schema          查看 JSON Schema\n  profile-preview 文件    预览配置导入\n  profile-apply 文件 --confirm 摘要    应用已预览的定义\n  profile-export          输出当前 JSON\n  presets                 列出预设路径\n  check 源 目标           检查预设路径和访问权限\n  compare 源 目标         只读比较两端差异\n  preview 源 目标         生成预览，可选 --exclude 规则\n  bisync-preview 源 目标   在隔离副本中预演双向初始化\n  sync-preview 源 目标    预览受保护的本机镜像\n  sync-run 计划ID         审阅并执行本机镜像\n  run 计划ID              执行一次当前计划\n  recovery-preview 运行ID 目标   预览恢复到空目录\n  recover 计划ID          从备份恢复已验证的文件\n  runs                    列出运行记录\n  logs ID                 查看预览或执行事件\n\n体验 M1 时请使用独立测试目录。",
+  "usage": "Sync Hub M1 · 本机复制\n用法：python -m synchub [--state 目录] [--language system|en|zh-CN] 操作\n\n  preset-set 名称 路径    保存已存在的本机目录\n  profile-schema          查看 JSON Schema\n  profile-preview 文件 [--device ID]    预览配置导入\n  profile-apply 文件 [--device ID] --confirm 摘要    应用已预览的定义\n  profile-export          输出当前 JSON\n  presets                 列出预设路径\n  check 源 目标           检查预设路径和访问权限\n  compare 源 目标         只读比较两端差异\n  preview 源 目标         生成预览，可选 --exclude 规则\n  bisync-preview 源 目标   在隔离副本中预演双向初始化\n  sync-preview 源 目标    预览受保护的本机镜像\n  sync-run 计划ID         审阅并执行本机镜像\n  run 计划ID              执行一次当前计划\n  recovery-preview 运行ID 目标   预览恢复到空目录\n  recover 计划ID          从备份恢复已验证的文件\n  runs                    列出运行记录\n  logs ID                 查看预览或执行事件\n\n体验 M1 时请使用独立测试目录。",
   "busy": "另一个 Sync Hub 操作正在使用此工作区。",
   "cancelled": "操作已取消。",
   "changed_file": "检查期间文件已变化，请重新预览。",
@@ -68,5 +68,8 @@
   "profile_collision": "配置目录与现有的手动预设发生冲突。",
   "profile_changed": "配置或目录已变化，请重新预览导入。",
   "profile_managed": "请编辑配置文件并重新导入以更新此定义。",
-  "profile_missing": "没有已应用的配置。"
+  "profile_missing": "没有已应用的配置。",
+  "profile_device_required": "请选择本机设备并重新预览导入。",
+  "profile_unknown_device": "所选设备或配置引用的设备未在配置中声明。",
+  "profile_missing_mapping": "某项任务的执行设备缺少目录路径。"
 }

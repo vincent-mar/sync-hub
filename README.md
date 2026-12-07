@@ -12,6 +12,8 @@ The DMG and ZIP bundle Python, Rclone, and a native macOS window. See the [insta
 
 Import a JSON or YAML profile, review the definition changes, and apply it. Sync Hub stores the active configuration as JSON. File transfers still require their own preview. Use the [agent instructions](profiles/AGENTS.md), [sample JSON](profiles/example.json), and [JSON Schema](profiles/profile.schema.json) to author profiles.
 
+A shared profile can map directories by device and assign each task to one `execution_node`. Select this device at import to review its resolved local paths and the tasks assigned elsewhere. [Multi-device example](profiles/example-multidevice.json)
+
 ## M3 guarded local mirror
 
 A local Sync task can preview additions, overwrites, and removals. Apply it with a one-time, five-minute confirmation after reviewing both deletion limits. Sync Hub retains verified versions and can restore them to a separate empty preset. Use the [M3 test walkthrough](docs/user-guide-en.md#m3-guarded-mirror-and-recovery). Bisync currently provides an initialization rehearsal on disposable replicas.

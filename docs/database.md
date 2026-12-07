@@ -6,6 +6,8 @@
 
 [SQLite WAL 约束](https://www.sqlite.org/wal.html)
 
+0.3.2 的配置导入将完整定义写入 `profiles/{sha256}.json`。`active_profile` 记录 JSON 摘要及本机所选设备，`profile_directories` 与 `profile_tasks` 将稳定配置键映射到本机预设和任务 ID。应用配置在同一 SQLite 事务内更新活动版本和本机定义，并撤销受影响任务的旧预览。其他设备的定义保存在导出的 JSON 中。本机选择、凭证和运行历史独立存储。
+
 ## 2. 数据字典
 
 | 表 | 核心字段与约束 | 阶段 |

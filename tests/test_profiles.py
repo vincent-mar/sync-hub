@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from uuid import uuid4
 
 from synchub.safety import Blocked
 from synchub.state import State
@@ -122,3 +123,89 @@ tasks:
     target: two
 """
         self.assertEqual(self.profile(), parse_profile(document, "yaml"))
+
+    def use_devices(self):
+        self.data["version"] = 2
+        self.data["devices"] = ["macbook", "workstation"]
+        self.data["directories"] = {
+            "one": {"macbook": str(self.source), "workstation": "D:\\Sync Hub\\Source"},
+            "two": {"macbook": str(self.target), "workstation": "D:\\Sync Hub\\Destination"},
+        }
+        self.data["tasks"]["copy-docs"]["execution_node"] = "macbook"
+        self.data["tasks"]["workstation-copy"] = {
+            "name": "工作站专用", "source": "one", "target": "two", "execution_node": "workstation",
+        }
+
+    def select(self, device):
+        profile = self.profile()
+        report = self.profiles.preview(profile, device=device)
+        return self.profiles.preview(profile, device=device, approval=report["approval"])
+
+    def test_shared_document_projects_only_local_paths_and_assigned_tasks(self):
+        self.use_devices()
+        profile = self.profile()
+        self.assertEqual(["macbook", "workstation"], self.profiles.preview(profile)["devices"])
+        with self.assertRaisesRegex(Blocked, "profile_device_required"):
+            self.profiles.preview(profile, approval="0" * 64)
+        self.assertEqual([], self.state.presets())
+        report = self.select("macbook")
+        self.assertEqual(["workstation-copy"], report["other_tasks"])
+        self.assertEqual({"one": str(self.source), "two": str(self.target)}, report["local_paths"])
+        self.assertEqual(["copy-docs"], [task["profile_key"] for task in self.tasks.list()])
+        reopened = ProfileStore(State(self.state.path))
+        self.assertEqual("macbook", reopened.exported()["device"])
+        self.assertEqual(profile.model_dump(), reopened.exported()["profile"])
+        self.assertEqual("macbook", reopened.preview(profile)["suggested_device"])
+
+    def test_device_switch_rejects_stale_approval_and_invalidates_only_retired_tasks(self):
+        self.use_devices()
+        self.data["directories"]["one"]["workstation"] = str(self.source)
+        self.data["directories"]["two"]["workstation"] = str(self.another)
+        self.select("macbook")
+        mac = self.tasks.list()[0]
+        plan = {"id": str(uuid4()), "created": 1, "mode": "copy"}
+        self.state.save_plan(plan)
+        self.tasks.preview(mac, plan)
+        self.data["tasks"]["workstation-copy"]["name"] = "新名称"
+        self.assertEqual([], self.select("macbook")["tasks"]["update"])
+        self.assertEqual(plan["id"], self.tasks.get(mac["id"])["preview_id"])
+        profile = self.profile()
+        mac_review = self.profiles.preview(profile, device="macbook")
+        with self.assertRaisesRegex(Blocked, "profile_changed"):
+            self.profiles.preview(profile, device="workstation", approval=mac_review["approval"])
+        switched = self.select("workstation")
+        self.assertEqual(["copy-docs"], switched["tasks"]["remove"])
+        self.assertEqual(["workstation-copy"], switched["tasks"]["add"])
+        self.assertEqual(str(self.another), self.state.preset("profile-two")[0].path)
+        with self.assertRaisesRegex(Blocked, "spent_plan"):
+            self.state.plan(plan["id"])
+        with self.assertRaisesRegex(Blocked, "unknown_id"):
+            self.tasks.get(mac["id"])
+        self.select("macbook")
+        self.assertEqual(mac["id"], self.tasks.list()[0]["id"])
+        self.assertIsNone(self.tasks.list()[0]["preview_id"])
+
+    def test_rejects_incomplete_or_invalid_device_assignments(self):
+        self.use_devices()
+        self.data["directories"]["two"].pop("workstation")
+        with self.assertRaisesRegex(Blocked, "profile_missing_mapping"):
+            self.profiles.preview(self.profile(), device="macbook")
+        self.data["directories"]["two"]["workstation"] = "relative/path"
+        with self.assertRaisesRegex(Blocked, "invalid_path"):
+            self.profiles.preview(self.profile())
+        self.data["directories"]["two"]["workstation"] = "D:\\Work\\Destination"
+        self.data["tasks"]["workstation-copy"]["execution_node"] = "missing"
+        with self.assertRaisesRegex(Blocked, "profile_unknown_device"):
+            self.profiles.preview(self.profile())
+
+    def test_opens_legacy_profile_database_and_preserves_canonical_revision(self):
+        applied = self.apply()
+        document = self.state.path / "profiles" / f"{applied['revision']}.json"
+        previous = document.read_bytes()
+        with self.state.connect() as db:
+            db.execute("ALTER TABLE active_profile DROP COLUMN device")
+        exported = ProfileStore(self.state).exported()
+        self.assertEqual(applied["revision"], exported["revision"])
+        self.assertIsNone(exported["device"])
+        self.assertEqual(self.profile().model_dump(), exported["profile"])
+        self.assertEqual(previous, document.read_bytes())

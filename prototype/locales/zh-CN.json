@@ -246,5 +246,11 @@
   "profileJson": "查看拟导入的 JSON",
   "profileApply": "应用配置",
   "profileCopied": "已复制。",
-  "profileApplied": "配置已应用。"
+  "profileApplied": "配置已应用。",
+  "profileDeviceTemplate": "复制多设备示例",
+  "profileChooseDevice": "选择本机设备",
+  "profileDeviceScope": "Sync Hub 使用分配给所选设备的路径和任务。",
+  "profileLocalPaths": "本机实际路径",
+  "profileLocalTasks": "{tasks} 项任务分配给本机",
+  "profileOtherTasks": "分配给其他设备"
 }

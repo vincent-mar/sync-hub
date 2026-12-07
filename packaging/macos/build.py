@@ -84,7 +84,7 @@ def bundle_python(resources, args):
     shutil.copytree(ROOT / "prototype" / "locales", prototype / "locales")
     profiles = site / "profiles"
     profiles.mkdir()
-    for filename in ("AGENTS.md", "example.json", "profile.schema.json"):
+    for filename in ("AGENTS.md", "example.json", "example-multidevice.json", "profile.schema.json"):
         shutil.copy2(ROOT / "profiles" / filename, profiles / filename)
 
 
@@ -159,7 +159,7 @@ def checksum(file):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=ROOT / "dist")
-    parser.add_argument("--version", default="0.3.1")
+    parser.add_argument("--version", default="0.3.2")
     parser.add_argument("--arch", choices=("arm64", "x86_64"), default=platform.machine())
     parser.add_argument("--rclone", type=Path, required=True)
     parser.add_argument("--rclone-license", type=Path, required=True)

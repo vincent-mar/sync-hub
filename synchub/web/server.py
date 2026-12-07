@@ -17,7 +17,7 @@ from ..approvals import Approvals
 from ..bisync_preview import BisyncPreview
 from ..engine import Engine
 from ..mirror import GuardedSync
-from ..profiles import MAX_BYTES, ProfileStore, parse_profile
+from ..profiles import MAX_BYTES, ProfileID, ProfileStore, parse_profile
 from ..recovery import Recovery
 from ..safety import Blocked, local_root
 from ..state import safe_id
@@ -83,6 +83,7 @@ class RecoveryRunInput(Input):
 class ProfileInput(Input):
     text: Annotated[str, StringConstraints(max_length=MAX_BYTES)]
     format: Literal["json", "yaml"]
+    device: ProfileID | None = None
 
 
 class ProfileApplyInput(ProfileInput):
@@ -176,6 +177,7 @@ def create_app(state, *, port, ticket, browse_root, rclone_binary=None):
         "styles.css": PROTOTYPE / "styles.css",
         "folder-drag.js": PROTOTYPE / "folder-drag.js",
         "profile.example.json": PROTOTYPE.parent / "profiles" / "example.json",
+        "profile.multidevice.json": PROTOTYPE.parent / "profiles" / "example-multidevice.json",
         "profile-agent.md": PROTOTYPE.parent / "profiles" / "AGENTS.md",
     }
     for language in ("en", "zh-CN"):
@@ -213,11 +215,11 @@ def create_app(state, *, port, ticket, browse_root, rclone_binary=None):
 
     @app.post("/api/v1/profile/preview")
     def preview_profile(body: ProfileInput):
-        return profiles.preview(parse_profile(body.text, body.format))
+        return profiles.preview(parse_profile(body.text, body.format), device=body.device)
 
     @app.post("/api/v1/profile/apply")
     def apply_profile(body: ProfileApplyInput):
-        return profiles.preview(parse_profile(body.text, body.format), approval=body.approval)
+        return profiles.preview(parse_profile(body.text, body.format), device=body.device, approval=body.approval)
 
     @app.put("/api/v1/preferences")
     def preferences(body: PreferencesInput):

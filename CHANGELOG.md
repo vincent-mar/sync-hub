@@ -1,5 +1,11 @@
 # Changelog / 变更记录
 
+## 0.3.2 multi-device profile preview · 2026-12-07
+
+- Added version 2 profiles with per-device directory paths and one execution device per task. Existing version 1 profiles remain readable.
+- Added an explicit device selection in the desktop importer and `--device` in the CLI. The review shows resolved paths and changes for the selected device.
+- Added a portable JSON example for agents and a packaged test for device selection and an isolated local Copy.
+
 ## 0.3.1 configuration preview · 2026-12-07
 
 - Added previewed JSON and YAML profile imports and export of active JSON.

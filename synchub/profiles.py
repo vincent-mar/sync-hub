@@ -5,12 +5,12 @@ from hashlib import sha256
 import hmac
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import tempfile
 from typing import Annotated, Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, TypeAdapter
 
 from .safety import Blocked, SECRET, disjoint, local_root, open_root, verify_root
 from .state import encode
@@ -19,6 +19,7 @@ from .task_store import TaskStore
 
 MAX_BYTES = 65536
 ProfileID = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_-]{0,47}$")]
+ProfilePath = Annotated[str, StringConstraints(min_length=1, max_length=2048, strip_whitespace=False)]
 
 
 class StrictProfileModel(BaseModel):
@@ -39,8 +40,64 @@ class ProfileTask(StrictProfileModel):
 class Profile(StrictProfileModel):
     version: Literal[1]
     name: str = Field(min_length=1, max_length=90)
-    directories: dict[ProfileID, Annotated[str, StringConstraints(min_length=1, max_length=2048, strip_whitespace=False)]] = Field(max_length=100)
+    directories: dict[ProfileID, ProfilePath] = Field(max_length=100)
     tasks: dict[ProfileID, ProfileTask] = Field(max_length=100)
+
+
+class DeviceTask(ProfileTask):
+    execution_node: ProfileID
+
+
+class DeviceProfile(StrictProfileModel):
+    version: Literal[2]
+    name: str = Field(min_length=1, max_length=90)
+    devices: list[ProfileID] = Field(min_length=1, max_length=32, json_schema_extra={"uniqueItems": True})
+    directories: dict[ProfileID, dict[ProfileID, ProfilePath]] = Field(max_length=100)
+    tasks: dict[ProfileID, DeviceTask] = Field(max_length=100)
+
+
+PROFILE_FORMAT = TypeAdapter(Annotated[Profile | DeviceProfile, Field(discriminator="version")])
+
+
+def portable_path(path):
+    windows = PureWindowsPath(path)
+    if len(windows.drive) == 2 and windows.drive.isascii() and windows.drive[0].isalpha() and windows.is_absolute():
+        parts = windows.parts
+    elif (path.startswith(("/", "~/")) and not path.startswith("//") and "\\" not in path):
+        parts = PurePosixPath(path).parts
+    else:
+        raise Blocked("invalid_path")
+    if ".." in parts or "\x00" in path:
+        raise Blocked("invalid_path")
+
+
+def definitions(profile, device):
+    if isinstance(profile, Profile):
+        return profile.directories, profile.tasks
+    return ({key: paths[device] for key, paths in profile.directories.items() if device in paths},
+            {key: task for key, task in profile.tasks.items() if task.execution_node == device})
+
+
+def validate_definition(profile):
+    if isinstance(profile, DeviceProfile):
+        devices = set(profile.devices)
+        if len(profile.devices) != len(devices):
+            raise Blocked("profile_duplicate_key")
+        for paths in profile.directories.values():
+            if not paths or paths.keys() - devices:
+                raise Blocked("profile_unknown_device")
+            for path in paths.values():
+                portable_path(path)
+    for task in profile.tasks.values():
+        if task.source not in profile.directories or task.target not in profile.directories:
+            raise Blocked("profile_unknown_directory")
+        if task.source == task.target:
+            raise Blocked("overlapping_path")
+        if isinstance(task, DeviceTask):
+            if task.execution_node not in devices:
+                raise Blocked("profile_unknown_device")
+            if any(task.execution_node not in profile.directories[key] for key in (task.source, task.target)):
+                raise Blocked("profile_missing_mapping")
 
 
 def unique_pairs(pairs):
@@ -89,10 +146,10 @@ def parse_profile(text, format):
                 raise Blocked("profile_invalid") from exc
         else:
             raise Blocked("profile_format")
-        if isinstance(raw, dict) and "version" in raw and (type(raw["version"]) is not int or raw["version"] != 1):
+        if isinstance(raw, dict) and "version" in raw and (type(raw["version"]) is not int or raw["version"] not in {1, 2}):
             raise Blocked("profile_version")
-        profile = Profile.model_validate(raw)
-    except (ValueError, RecursionError, ValidationError) as exc:
+        profile = PROFILE_FORMAT.validate_python(raw)
+    except (ValueError, RecursionError) as exc:
         raise Blocked("profile_invalid") from exc
     canonical = encode(profile.model_dump()).encode("utf-8")
     if len(canonical) > MAX_BYTES:
@@ -140,15 +197,19 @@ class ProfileStore:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS active_profile (
                     singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
-                    revision TEXT NOT NULL
+                    revision TEXT NOT NULL,
+                    device TEXT
                 )
             """)
+            db.execute("BEGIN IMMEDIATE")
+            if "device" not in {row[1] for row in db.execute("PRAGMA table_info(active_profile)")}:
+                db.execute("ALTER TABLE active_profile ADD COLUMN device TEXT")
 
     def current(self, db):
-        row = db.execute("SELECT revision FROM active_profile WHERE singleton = 1").fetchone()
+        row = db.execute("SELECT revision, device FROM active_profile WHERE singleton = 1").fetchone()
         if row is None:
-            return None, None
-        revision = row[0]
+            return None, None, None
+        revision, device = row
         if not isinstance(revision, str) or len(revision) != 64 or any(ch not in "0123456789abcdef" for ch in revision):
             raise Blocked("profile_invalid")
         verify_root(self.root)
@@ -156,29 +217,42 @@ class ProfileStore:
         profile = parse_profile(text, "json")
         if digest(profile.model_dump()) != revision:
             raise Blocked("profile_invalid")
-        return revision, profile
+        if isinstance(profile, DeviceProfile) and device not in profile.devices:
+            raise Blocked("profile_invalid")
+        return revision, profile, device
 
     def exported(self):
         with self.state.connect() as db:
-            revision, profile = self.current(db)
-            return {"revision": revision, "profile": profile.model_dump() if profile else None}
+            revision, profile, device = self.current(db)
+            return {"revision": revision, "device": device, "profile": profile.model_dump() if profile else None}
 
-    def validate(self, profile):
+    def validate(self, paths, tasks):
         roots = {}
-        for key, path in profile.directories.items():
+        for key, path in paths.items():
             root = local_root(path)
             disjoint(root, self.state.root)
             roots[key] = root
-        for task in profile.tasks.values():
-            if task.source not in roots or task.target not in roots:
-                raise Blocked("profile_unknown_directory")
+        for task in tasks.values():
             disjoint(roots[task.source], roots[task.target])
         return roots
 
-    def preview(self, profile, *, approval=None):
+    def preview(self, profile, *, device=None, approval=None):
         with self.state.lock(), self.state.connect() as db:
-            revision, current = self.current(db)
-            roots = self.validate(profile)
+            revision, current, current_device = self.current(db)
+            validate_definition(profile)
+            if isinstance(profile, DeviceProfile):
+                if device is None and approval is None:
+                    return {"name": profile.name, "requires_device": True, "devices": profile.devices,
+                            "suggested_device": current_device if current_device in profile.devices else None}
+                if device is None:
+                    raise Blocked("profile_device_required")
+                if device not in profile.devices:
+                    raise Blocked("profile_unknown_device")
+            elif device is not None:
+                raise Blocked("profile_unknown_device")
+            paths, tasks = definitions(profile, device)
+            previous_paths, previous_tasks = definitions(current, current_device) if current else ({}, {})
+            roots = self.validate(paths, tasks)
             values = profile.model_dump()
             upcoming = digest(values)
             mapped = {key: (id, root) for key, id, root in db.execute("""
@@ -193,28 +267,30 @@ class ProfileStore:
                 """, (f"profile-{key}", key)).fetchone():
                     raise Blocked("profile_collision")
             changed_paths = diff(
-                {key: [current.directories[key], root] for key, (_, root) in mapped.items()} if current else {},
-                {key: [profile.directories[key], encode(asdict(root))] for key, root in roots.items()},
+                {key: [previous_paths[key], root] for key, (_, root) in mapped.items()},
+                {key: [paths[key], encode(asdict(root))] for key, root in roots.items()},
             )
-            changed_tasks = diff(current.tasks if current else {}, profile.tasks)
+            changed_tasks = diff(previous_tasks, tasks)
             changed_endpoints = set(changed_paths["update"])
             changed_tasks["update"] = sorted(set(changed_tasks["update"]) | {
-                key for key, task in profile.tasks.items() if key in (current.tasks if current else {})
+                key for key, task in tasks.items() if key in previous_tasks
                 and changed_endpoints & {task.source, task.target}
             })
-            token = digest([revision, upcoming, {key: asdict(value) for key, value in roots.items()}, mapped])
+            token = digest([revision, current_device, upcoming, device, {key: asdict(value) for key, value in roots.items()}, mapped])
             report = {"name": profile.name, "revision": upcoming, "approval": token,
                       "directories": changed_paths, "tasks": changed_tasks, "applied": False,
-                      "configuration": values}
+                      "configuration": values, "device": device,
+                      "local_paths": {key: root.path for key, root in roots.items()},
+                      "other_tasks": sorted(profile.tasks.keys() - tasks.keys())}
             if approval is not None:
                 if not hmac.compare_digest(approval.encode(), token.encode()):
                     raise Blocked("profile_changed")
                 self.remember(upcoming, values)
-                self.apply(db, profile, roots, changed_paths, changed_tasks)
+                self.apply(db, tasks, roots, changed_paths, changed_tasks)
                 db.execute("""
-                    INSERT INTO active_profile VALUES (1, ?)
-                    ON CONFLICT (singleton) DO UPDATE SET revision = excluded.revision
-                """, (upcoming,))
+                    INSERT INTO active_profile (singleton, revision, device) VALUES (1, ?, ?)
+                    ON CONFLICT (singleton) DO UPDATE SET revision = excluded.revision, device = excluded.device
+                """, (upcoming, device))
                 report["applied"] = True
             return report
 
@@ -239,7 +315,7 @@ class ProfileStore:
             os.fsync(fd)
 
     @staticmethod
-    def apply(db, profile, roots, paths, tasks):
+    def apply(db, local_tasks, roots, paths, tasks):
         for key in paths["remove"]:
             db.execute("UPDATE profile_directories SET active = 0 WHERE key = ?", (key,))
             db.execute("UPDATE presets SET revision = revision + 1 WHERE name = ?", (f"profile-{key}",))
@@ -262,7 +338,7 @@ class ProfileStore:
             if key in tasks["remove"]:
                 db.execute("UPDATE local_tasks SET archived = 1, revision = revision + 1, preview_id = NULL WHERE id = ?", (row[0],))
                 continue
-            task = profile.tasks[key]
+            task = local_tasks[key]
             values = (task.name, task.description, task.group, f"profile-{task.source}", f"profile-{task.target}",
                       task.mode, task.max_delete_count, task.max_delete_percent)
             if row:

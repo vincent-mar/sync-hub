@@ -1,0 +1,24 @@
+{
+  "version": 2,
+  "name": "Personal devices",
+  "devices": ["macbook", "windows-workstation"],
+  "directories": {
+    "template-library": {
+      "macbook": "~/Sync Hub Example/OneDrive/Templates",
+      "windows-workstation": "D:\\Sync Hub Example\\OneDrive\\Templates"
+    },
+    "active-templates": {
+      "macbook": "~/Sync Hub Example/Syncthing/Templates",
+      "windows-workstation": "D:\\Sync Hub Example\\Syncthing\\Templates"
+    }
+  },
+  "tasks": {
+    "distribute-templates": {
+      "name": "Distribute templates",
+      "source": "template-library",
+      "target": "active-templates",
+      "mode": "copy",
+      "execution_node": "windows-workstation"
+    }
+  }
+}

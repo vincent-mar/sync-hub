@@ -79,3 +79,7 @@ For an installed macOS build, use these commands after replacing the file and re
 ```
 
 Use `--profile-export` for the active JSON and `--profile-schema` for the machine-readable schema. Source installations provide the same subcommands without the leading double dash under `python3.11 -m synchub`. Configuration import updates definitions. File transfers still require a separate dry run.
+
+### Share a profile across devices
+
+Ask the agent to use a version 2 profile, fill in each device's paths for logical directories, and assign an `execution_node` to each task. At import, select this device and review the resolved paths and local task changes. On the command line add `--device macbook` to both preview and apply, substituting the local device ID. Export keeps all device definitions, while the device selection is saved locally. [Multi-device JSON example](../profiles/example-multidevice.json)

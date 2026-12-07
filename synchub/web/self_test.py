@@ -31,7 +31,7 @@ async def resource_status(app, path):
 
 async def check_resources(app):
     paths = ("/", "/assets/app.js", "/assets/styles.css", "/assets/en.json", "/assets/errors-zh-CN.json",
-             "/assets/profile.example.json", "/assets/profile-agent.md")
+             "/assets/profile.example.json", "/assets/profile-agent.md", "/assets/profile.multidevice.json")
     async with app.router.lifespan_context(app):
         for path in paths:
             if await resource_status(app, path) != 200:

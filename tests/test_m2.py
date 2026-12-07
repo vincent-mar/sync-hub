@@ -1,6 +1,7 @@
 """In-process ASGI acceptance checks using isolated local directories."""
 
 from contextlib import ExitStack
+import json
 from pathlib import Path
 import shutil
 import tempfile
@@ -91,7 +92,6 @@ class WebTest(unittest.TestCase):
             "directories": {"one": str(self.source), "two": str(self.target)},
             "tasks": {"task": {"name": "资料收集", "source": "one", "target": "two"}},
         }
-        import json
         body = {"format": "json", "text": json.dumps(config)}
         preview = self.write("profile/preview", body)
         self.assertEqual([], self.client.get("/api/v1/bootstrap").json()["tasks"])
@@ -104,6 +104,26 @@ class WebTest(unittest.TestCase):
         self.assertEqual([], list(self.target.iterdir()))
         self.assertEqual("Agent 作业", self.client.get("/api/v1/profile").json()["profile"]["name"])
         self.assertIn("Working with the user", self.client.get("/assets/profile-agent.md").text)
+
+    def test_device_profile_requires_review_for_the_same_device(self):
+        self.headers = self.enter()
+        config = {"version": 2, "name": "共享配置", "devices": ["mac", "other"],
+                  "directories": {"one": {"mac": str(self.source), "other": str(self.target)},
+                                  "two": {"mac": str(self.target), "other": str(self.source)}},
+                  "tasks": {"local-task": {"name": "收集", "source": "one", "target": "two", "execution_node": "mac"},
+                            "other-task": {"name": "分发", "source": "one", "target": "two", "execution_node": "other"}}}
+        body = {"format": "json", "text": json.dumps(config)}
+        self.assertTrue(self.write("profile/preview", body)["requires_device"])
+        preview = self.write("profile/preview", {**body, "device": "mac"})
+        self.assertEqual(["local-task"], preview["tasks"]["add"])
+        self.assertEqual(["other-task"], preview["other_tasks"])
+        approved = {**body, "approval": preview["approval"]}
+        wrong = self.client.post("/api/v1/profile/apply", headers=self.headers, json={**approved, "device": "other"})
+        self.assertEqual("profile_changed", wrong.json()["code"])
+        self.assertEqual([], self.client.get("/api/v1/bootstrap").json()["tasks"])
+        self.assertTrue(self.write("profile/apply", {**approved, "device": "mac"})["applied"])
+        self.assertEqual("mac", self.client.get("/api/v1/profile").json()["device"])
+        self.assertEqual(["local-task"], [task["profile_key"] for task in self.client.get("/api/v1/bootstrap").json()["tasks"]])
 
     def test_presets_preferences_archive_and_reopen(self):
         task = self.setup_task()

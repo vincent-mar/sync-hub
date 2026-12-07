@@ -1,5 +1,5 @@
 {
-  "usage": "Sync Hub M1 · Local Copy\nUsage: python -m synchub [--state DIRECTORY] [--language system|en|zh-CN] ACTION\n\n  preset-set NAME PATH    Save an existing local directory\n  profile-schema          Show the JSON schema\n  profile-preview FILE    Review config changes\n  profile-apply FILE --confirm DIGEST  Apply reviewed definitions\n  profile-export          Show the active JSON\n  presets                 List saved paths\n  check SOURCE TARGET     Verify saved paths and access\n  compare SOURCE TARGET   Compare both directories without writes\n  preview SOURCE TARGET   Generate a dry run (optional --exclude PATTERN)\n  bisync-preview SRC DST  Rehearse two-way initialization on isolated replicas\n  sync-preview SRC DST    Preview a guarded local mirror\n  sync-run PLAN_ID        Review and apply a local mirror\n  run PLAN_ID             Execute one current plan\n  recovery-preview RUN TARGET   Preview restore into an empty folder\n  recover PLAN_ID        Restore verified files from backup\n  runs                    List execution records\n  logs ID                 Read dry-run or execution events\n\nUse isolated test directories while evaluating M1.",
+  "usage": "Sync Hub M1 · Local Copy\nUsage: python -m synchub [--state DIRECTORY] [--language system|en|zh-CN] ACTION\n\n  preset-set NAME PATH    Save an existing local directory\n  profile-schema          Show the JSON schema\n  profile-preview FILE [--device ID]    Review config changes\n  profile-apply FILE [--device ID] --confirm DIGEST  Apply reviewed definitions\n  profile-export          Show the active JSON\n  presets                 List saved paths\n  check SOURCE TARGET     Verify saved paths and access\n  compare SOURCE TARGET   Compare both directories without writes\n  preview SOURCE TARGET   Generate a dry run (optional --exclude PATTERN)\n  bisync-preview SRC DST  Rehearse two-way initialization on isolated replicas\n  sync-preview SRC DST    Preview a guarded local mirror\n  sync-run PLAN_ID        Review and apply a local mirror\n  run PLAN_ID             Execute one current plan\n  recovery-preview RUN TARGET   Preview restore into an empty folder\n  recover PLAN_ID        Restore verified files from backup\n  runs                    List execution records\n  logs ID                 Read dry-run or execution events\n\nUse isolated test directories while evaluating M1.",
   "busy": "Another Sync Hub operation owns this workspace.",
   "cancelled": "The operation was cancelled.",
   "changed_file": "A file changed during inspection. Generate a new preview.",
@@ -68,5 +68,8 @@
   "profile_collision": "A profile directory conflicts with an existing manual preset.",
   "profile_changed": "The profile or its folders changed. Review the import again.",
   "profile_managed": "Edit this definition in its profile and import the updated file.",
-  "profile_missing": "No profile is active."
+  "profile_missing": "No profile is active.",
+  "profile_device_required": "Select a device and preview the import again.",
+  "profile_unknown_device": "A selected or referenced device is missing from the profile.",
+  "profile_missing_mapping": "A task is missing a directory path on its execution device."
 }

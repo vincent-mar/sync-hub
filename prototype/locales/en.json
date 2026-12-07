@@ -246,5 +246,11 @@
   "profileJson": "Review proposed JSON",
   "profileApply": "Apply profile",
   "profileCopied": "Copied.",
-  "profileApplied": "Profile applied."
+  "profileApplied": "Profile applied.",
+  "profileDeviceTemplate": "Copy multi-device example",
+  "profileChooseDevice": "Choose this device",
+  "profileDeviceScope": "Sync Hub uses the paths and tasks assigned to the selected device.",
+  "profileLocalPaths": "Resolved local paths",
+  "profileLocalTasks": "{tasks} tasks assigned to this device",
+  "profileOtherTasks": "Assigned to other devices"
 }

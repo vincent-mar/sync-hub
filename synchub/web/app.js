@@ -21,6 +21,7 @@ let historyData = [];
 let activeProfile = null;
 let profileAssets;
 let profileApproval;
+let profileUpload;
 let activeJob = null;
 let page = "tasks";
 let toastTimeout;
@@ -138,6 +139,7 @@ function directoryPage() {
 
 function profilesPage() {
   const profile = activeProfile?.profile;
+  const device = activeProfile?.device;
   return `${head("profiles")}
     ${panel("importProfile", `<form id="profile-file-form">
       ${field("profileFile", '<input type="file" name="profile_file" accept=".json,.yaml,.yml" required>')}
@@ -146,10 +148,12 @@ function profilesPage() {
     </form>`)}
     <div class="notice"><div><strong>${t("agentSupport")}</strong>
       <p>${t("agentSupportDesc")}</p><div class="dialog-actions">
-        ${button("profile-template", "profileTemplate")}${button("profile-agent", "profileAgent")}
+        ${button("profile-template", "profileTemplate")}${button("profile-device-template", "profileDeviceTemplate")}${button("profile-agent", "profileAgent")}
       </div></div></div>
     ${profile ? `<br>${panel("profileActive", `<article><h3>${html(profile.name)}</h3>
       <p>${t("profileCounts", { paths: Object.keys(profile.directories).length, tasks: Object.keys(profile.tasks).length })}</p>
+      ${device ? `<p>${t("device")} · <code>${html(device)}</code></p>
+        <p>${t("profileLocalTasks", { tasks: Object.values(profile.tasks).filter((task) => task.execution_node === device).length })}</p>` : ""}
       ${button("profile-copy", "profileCopyJson")}</article>`)}` : ""}`;
 }
 
@@ -159,9 +163,22 @@ function profileReview(upload, report) {
     ${[["add", "profileAdd"], ["update", "profileUpdate"], ["remove", "profileRetire"]].map(([key, label]) =>
       `<p>${t(label)} · ${report[section][key].length}${report[section][key].length
         ? `<br><code>${html(report[section][key].join(", "))}</code>` : ""}</p>`).join("")}</div>`);
-  show("profileReview", `<div class="form-grid">${rows.join("")}</div><p>${t("profileNoSync")}</p>
+  const local = report.device ? `<p>${t("device")} · <code>${html(report.device)}</code></p>
+    <details open><summary>${t("profileLocalPaths")}</summary><dl>${Object.entries(report.local_paths).map(([key, path]) =>
+      `<dt><code>${html(key)}</code></dt><dd><code>${html(path)}</code></dd>`).join("")}</dl></details>` : "";
+  const others = report.other_tasks?.length ? `<p>${t("profileOtherTasks")} · <code>${html(report.other_tasks.join(", "))}</code></p>` : "";
+  show("profileReview", `${local}<div class="form-grid">${rows.join("")}</div>${others}<p>${t("profileNoSync")}</p>
     <details><summary>${t("profileJson")}</summary><pre><code>${html(JSON.stringify(report.configuration, null, 2))}</code></pre></details>
     <div class="dialog-actions">${button("close", "cancel")}${button("profile-apply", "profileApply", "", "primary")}</div>`, report.name);
+}
+
+function chooseProfileDevice(report) {
+  const options = [["", t("profileChooseDevice")], ...report.devices.map((id) => [id, id])];
+  show("profileChooseDevice", `<form id="profile-device-form">
+    <p>${t("profileDeviceScope")}</p>
+    ${field("device", `<select name="device" required>${formOptions(options, report.suggested_device ?? "")}</select>`)}
+    <div class="dialog-actions">${button("close", "cancel")}<button class="button primary">${t("profileReview")}</button></div>
+  </form>`, report.name);
 }
 
 async function reviewProfileFile(file) {
@@ -170,7 +187,13 @@ async function reviewProfileFile(file) {
   const format = /\.json$/i.test(file.name) ? "json" : /\.ya?ml$/i.test(file.name) ? "yaml" : null;
   if (!format) return notify("profile_format");
   const upload = { text: await file.text(), format };
-  profileReview(upload, await api("profile/preview", "POST", upload));
+  const report = await api("profile/preview", "POST", upload);
+  if (report.requires_device) {
+    profileUpload = upload;
+    chooseProfileDevice(report);
+  } else {
+    profileReview(upload, report);
+  }
 }
 
 function logsPage(title) {
@@ -215,7 +238,7 @@ async function reload() {
   if (["tasks", "logs", "dashboard"].includes(page)) historyData = await api("runs");
   if (page === "profiles") {
     activeProfile = await api("profile");
-    profileAssets ??= await Promise.all(["profile.example.json", "profile-agent.md"].map(async (name) => {
+    profileAssets ??= await Promise.all(["profile.example.json", "profile-agent.md", "profile.multidevice.json"].map(async (name) => {
       const response = await fetch(`/assets/${name}`);
       if (!response.ok) throw new Error("workspaceUnavailable");
       return response.text();
@@ -515,12 +538,15 @@ document.addEventListener("click", async (event) => {
         });
         render();
         break;
-      case "close": dialog.close(); profileApproval = null; break;
+      case "close": dialog.close(); profileApproval = profileUpload = null; break;
       case "profile-template":
       case "profile-agent":
-        await navigator.clipboard.writeText(profileAssets[control.dataset.action === "profile-template" ? 0 : 1]);
+      case "profile-device-template": {
+        const index = ["profile-template", "profile-agent", "profile-device-template"].indexOf(control.dataset.action);
+        await navigator.clipboard.writeText(profileAssets[index]);
         notify("profileCopied");
         break;
+      }
       case "profile-copy":
         await navigator.clipboard.writeText(JSON.stringify(activeProfile.profile, null, 2));
         notify("profileCopied");
@@ -606,6 +632,16 @@ document.addEventListener("submit", async (event) => {
   try {
     if (form === "profile-file-form") {
       await reviewProfileFile(values.profile_file);
+      return;
+    }
+    if (form === "profile-device-form") {
+      if (!profileUpload) return notify("profile_changed");
+      const upload = { ...profileUpload, device: values.device };
+      const report = await api("profile/preview", "POST", upload);
+      if (event.target.isConnected && dialog.open) {
+        profileUpload = null;
+        profileReview(upload, report);
+      }
       return;
     }
     if (form === "recovery-form") {
